@@ -193,7 +193,7 @@
             android:layout_width="match_parent"
             android:layout_height="40dp"
             android:gravity="start|center_vertical"
-            android:text="⬇ Model Manager (RAM 6GB)"
+            android:text="⬇ Pilih Model (RAM 6-8GB)"
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 

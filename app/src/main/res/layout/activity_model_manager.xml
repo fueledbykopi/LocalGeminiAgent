@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Model Manager (Khusus RAM 6GB)"
+        android:text="Pilih Model Open-Source (RAM 6-8GB)"
         android:textColor="@color/accent_blue"
         android:textSize="17sp"
         android:textStyle="bold" />

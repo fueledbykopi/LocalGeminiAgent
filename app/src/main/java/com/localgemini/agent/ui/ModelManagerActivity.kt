@@ -1,5 +1,6 @@
 package com.localgemini.agent.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
@@ -11,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.localgemini.agent.LocalGeminiApp
 import com.localgemini.agent.R
+import com.localgemini.agent.ai.MemoryGuard
 import com.localgemini.agent.data.ModelCatalog
 import com.localgemini.agent.data.ModelType
 import com.localgemini.agent.data.OpenSourceModelSpec
@@ -20,19 +22,27 @@ import com.localgemini.agent.nativebridge.StableDiffusionBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class ModelManagerActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityModelManagerBinding
+    private var detectedRamGb: Int = 6
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityModelManagerBinding.inflate(layoutInflater)
         setContentView(b.root)
 
+        val ram = MemoryGuard.readRam(this)
+        detectedRamGb = (ram.totalMb / 1024f).roundToInt().coerceAtLeast(4)
+
         val llamaOk = LlamaBridge.isNativeEngineCompiled()
         val sdOk = StableDiffusionBridge.isNativeEngineCompiled()
-        b.tvEngineStatus.text = "Native C++ Engine — llama.cpp: ${if (llamaOk) "AKTIF" else "Stub"} | stable-diffusion.cpp: ${if (sdOk) "AKTIF" else "Stub"}"
+        b.tvEngineStatus.text =
+            "Device RAM: ~${detectedRamGb} GB (${ram.formatShort()})\n" +
+            "Pilih model terkuantisasi yang paling pas untuk HP kamu (tidak ada download otomatis).\n" +
+            "Engine — llama.cpp: ${if (llamaOk) "AKTIF" else "Stub"} | SD.cpp: ${if (sdOk) "AKTIF" else "Stub"}"
 
         renderModels()
     }
@@ -41,11 +51,18 @@ class ModelManagerActivity : AppCompatActivity() {
         b.containerModels.removeAllViews()
         val prefs = LocalGeminiApp.instance.prefs
 
-        for (spec in ModelCatalog.recommendedFor6Gb) {
+        // Sort so best-fit models for this device's RAM appear at the top
+        val sorted = ModelCatalog.curatedFor6To8Gb.sortedByDescending {
+            detectedRamGb in it.recommendedForRamGb
+        }
+
+        for (spec in sorted) {
             val file = ModelCatalog.getLocalFile(spec)
             val isDownloaded = file.exists()
             val isActive = (spec.type == ModelType.LLM_GGUF && prefs.activeLlmPath == file.absolutePath) ||
                 (spec.type == ModelType.IMAGE_SD && prefs.activeSdPath == file.absolutePath)
+            val isBestFit = detectedRamGb in spec.recommendedForRamGb
+            val isHeavyForDevice = detectedRamGb < spec.minTotalRamGb
 
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -57,6 +74,25 @@ class ModelManagerActivity : AppCompatActivity() {
                 )
                 lp.bottomMargin = 20
                 layoutParams = lp
+            }
+
+            if (isBestFit || isHeavyForDevice) {
+                val badge = TextView(this).apply {
+                    text = if (isHeavyForDevice) {
+                        "⚠ Disarankan RAM ${spec.minTotalRamGb}GB+"
+                    } else {
+                        "★ PALING PAS UNTUK RAM ${detectedRamGb}GB"
+                    }
+                    textSize = 11f
+                    setTextColor(
+                        ContextCompat.getColor(
+                            context,
+                            if (isHeavyForDevice) R.color.accent_purple else R.color.accent_green
+                        )
+                    )
+                    setPadding(0, 0, 0, 4)
+                }
+                card.addView(badge)
             }
 
             val tvName = TextView(this).apply {
@@ -85,7 +121,7 @@ class ModelManagerActivity : AppCompatActivity() {
                 text = when {
                     isActive -> "Sedang Aktif"
                     isDownloaded -> "Pakai Model Ini"
-                    else -> "Download (${spec.sizeLabel})"
+                    else -> "Pilih & Download (${spec.sizeLabel})"
                 }
                 setOnClickListener {
                     if (isDownloaded) {
@@ -120,6 +156,16 @@ class ModelManagerActivity : AppCompatActivity() {
 
             b.containerModels.addView(card)
         }
+
+        // Shortcut to Hybrid API without downloading any model
+        val btnHybrid = Button(this).apply {
+            isAllCaps = false
+            text = "Atau Pakai Mode Hybrid API / Ollama (Tanpa Download Model)"
+            setOnClickListener {
+                startActivity(Intent(this@ModelManagerActivity, SettingsActivity::class.java))
+            }
+        }
+        b.containerModels.addView(btnHybrid)
     }
 
     private fun activateModel(spec: OpenSourceModelSpec) {

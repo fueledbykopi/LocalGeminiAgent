@@ -44,6 +44,32 @@ class MainActivity : AppCompatActivity() {
         setupControls()
         initSession()
         startRamMonitor()
+        promptModelSelectionIfNeeded()
+    }
+
+    private fun promptModelSelectionIfNeeded() {
+        val prefs = LocalGeminiApp.instance.prefs
+        val hasLocalModel = prefs.activeLlmPath.isNotBlank() && java.io.File(prefs.activeLlmPath).exists()
+        if (prefs.inferenceMode == com.localgemini.agent.data.InferenceMode.LOCAL_ON_DEVICE && !hasLocalModel) {
+            val ram = MemoryGuard.readRam(this)
+            val totalGb = kotlin.math.round(ram.totalMb / 1024f).toInt().coerceAtLeast(4)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Pilih Model untuk Device Ini (~${totalGb}GB RAM)")
+                .setMessage(
+                    "Belum ada model AI yang diunduh.\n\n" +
+                    "Terdeteksi RAM perangkat sekitar ${totalGb} GB (${ram.formatShort()}). " +
+                    "Silakan pilih model terkuantisasi (Q4_K_M) yang paling pas untuk HP kamu di Model Manager, " +
+                    "atau gunakan Mode Hybrid API."
+                )
+                .setPositiveButton("Pilih Model (6-8GB)") { _, _ ->
+                    startActivity(Intent(this, ModelManagerActivity::class.java))
+                }
+                .setNeutralButton("Mode Hybrid API") { _, _ ->
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                }
+                .setNegativeButton("Nanti", null)
+                .show()
+        }
     }
 
     override fun onResume() {
