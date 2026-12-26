@@ -56,8 +56,6 @@ Java_com_localgemini_agent_nativebridge_LlamaBridge_loadModel(
     llama_backend_init();
 
     llama_model_params mparams = llama_model_default_params();
-    mparams.use_mmap = true;
-    mparams.use_mlock = false; // Crucial on 6GB RAM Android so OS can page safely
 
     g_model = llama_model_load_from_file(modelPath.c_str(), mparams);
     if (!g_model) {
