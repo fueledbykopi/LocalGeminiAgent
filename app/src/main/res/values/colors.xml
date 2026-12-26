@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_amoled">#0D0E11</color>
+    <color name="bg_surface">#16181D</color>
+    <color name="bg_surface_alt">#1F222A</color>
+    <color name="bg_user_bubble">#1E3A5F</color>
+    <color name="bg_code">#111318</color>
+    <color name="accent_blue">#64B5F6</color>
+    <color name="accent_purple">#B388FF</color>
+    <color name="accent_green">#69F0AE</color>
+    <color name="text_primary">#ECEFF4</color>
+    <color name="text_secondary">#9AA0A6</color>
+    <color name="divider">#262A33</color>
+</resources>

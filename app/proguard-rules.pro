@@ -1,0 +1,2 @@
+-keep class com.localgemini.agent.nativebridge.** { *; }
+-dontwarn org.jsoup.**
