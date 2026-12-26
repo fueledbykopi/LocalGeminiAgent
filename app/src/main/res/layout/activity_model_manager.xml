@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Pilih Model Open-Source (RAM 6-8GB)"
+        android:text="Model &amp; Solid Download Manager"
         android:textColor="@color/accent_blue"
         android:textSize="17sp"
         android:textStyle="bold" />
@@ -21,6 +21,32 @@
         android:paddingVertical="6dp"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnAddCustomUrl"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="+ URL GGUF"
+            android:textAllCaps="false"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnImportLocalGguf"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:text="📂 Impor .gguf"
+            android:textAllCaps="false"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"

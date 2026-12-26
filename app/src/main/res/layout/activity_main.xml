@@ -78,50 +78,69 @@
             android:clipToPadding="false"
             android:padding="10dp" />
 
-        <!-- Mode Selector Strip -->
-        <LinearLayout
+        <!-- Mode & Reasoning Selector Strip -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="4dp">
+            android:scrollbars="none">
 
-            <TextView
-                android:id="@+id/chipModeAuto"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_chip"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="✦ Auto Agent"
-                android:textColor="@color/accent_blue"
-                android:textSize="11sp" />
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="4dp">
 
-            <TextView
-                android:id="@+id/chipModeCoding"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_chip"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="&lt;/&gt; Coding"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/chipModeAuto"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="✦ Auto Agent"
+                    android:textColor="@color/accent_blue"
+                    android:textSize="11sp" />
 
-            <TextView
-                android:id="@+id/chipModeImage"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:background="@drawable/bg_chip"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="▣ Image Gen"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/chipModeCoding"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="&lt;/&gt; Coding"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chipModeImage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="▣ Image Gen"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chipReasoning"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="🧠 Think: Med"
+                    android:textColor="@color/accent_purple"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </HorizontalScrollView>
 
         <!-- Bottom Prompt Bar -->
         <LinearLayout
@@ -130,8 +149,8 @@
             android:gravity="bottom"
             android:orientation="horizontal"
             android:paddingHorizontal="10dp"
-            android:paddingBottom="10dp"
-            android:paddingTop="2dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="10dp">
 
             <EditText
                 android:id="@+id/etPrompt"
@@ -175,7 +194,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingBottom="10dp"
-            android:text="LocalGemini Agent"
+            android:text="LocalGemini Agent v2"
             android:textColor="@color/accent_blue"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -193,7 +212,7 @@
             android:layout_width="match_parent"
             android:layout_height="40dp"
             android:gravity="start|center_vertical"
-            android:text="⬇ Pilih Model (RAM 6-8GB)"
+            android:text="⬇ Model &amp; Download Manager"
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 
@@ -213,7 +232,7 @@
             android:layout_width="match_parent"
             android:layout_height="40dp"
             android:gravity="start|center_vertical"
-            android:text="⚙ Pengaturan &amp; Hybrid API"
+            android:text="⚙ Reasoning, RAM &amp; Hybrid API"
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 

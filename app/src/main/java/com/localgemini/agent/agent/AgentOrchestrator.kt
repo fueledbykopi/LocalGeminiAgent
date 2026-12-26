@@ -1,7 +1,9 @@
 package com.localgemini.agent.agent
 
 import com.localgemini.agent.LocalGeminiApp
+import com.localgemini.agent.ai.ReasoningParser
 import com.localgemini.agent.data.ChatMessage
+import com.localgemini.agent.data.ReasoningLevel
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,12 +21,14 @@ data class AgentStep(
 
 data class AgentResult(
     val finalText: String,
+    val reasoningText: String = "",
     val steps: List<AgentStep>,
     val generatedImagePath: String = ""
 )
 
 /**
- * Antigravity-style ReAct Agent Loop optimized for small open-source LLMs (1.5B - 7B).
+ * Antigravity-style ReAct Agent Loop optimized for small open-source LLMs (0.6B - 7B)
+ * with configurable Reasoning (Off / Low / Medium / High) and clean <think> separation.
  */
 class AgentOrchestrator {
 
@@ -34,8 +38,9 @@ class AgentOrchestrator {
         userPrompt: String,
         history: List<ChatMessage>,
         mode: AgentMode,
+        reasoningLevel: ReasoningLevel = LocalGeminiApp.instance.prefs.reasoningLevel,
         onStepUpdate: (List<AgentStep>) -> Unit,
-        onStreamToken: (String) -> Unit
+        onStreamUpdate: (answerText: String, reasoningText: String, isThinking: Boolean) -> Unit
     ): AgentResult {
         val steps = mutableListOf<AgentStep>()
         var imagePath = ""
@@ -43,29 +48,30 @@ class AgentOrchestrator {
         // Direct Image Generation shortcut (saves RAM & skips LLM completely)
         if (mode == AgentMode.IMAGE_GEN || userPrompt.startsWith("/img ") || userPrompt.startsWith("/image ")) {
             val cleanPrompt = userPrompt.removePrefix("/img ").removePrefix("/image ").trim()
-            steps += AgentStep("generate_image", "Memuat engine gambar (Dynamic RAM Swap)...", "")
+            val imgSize = LocalGeminiApp.instance.prefs.sdImageSize
+            steps += AgentStep("generate_image", "Memuat SD-Turbo (${imgSize}×${imgSize}, RAM Swap)...", "")
             onStepUpdate(steps.toList())
-            val res = LocalGeminiApp.instance.aiRuntime.generateImageToFile(cleanPrompt)
+            val res = LocalGeminiApp.instance.aiRuntime.generateImageToFile(cleanPrompt, width = imgSize, height = imgSize)
             return if (res.isSuccess) {
                 val file = res.getOrThrow()
-                steps[0] = AgentStep("generate_image", "Gambar selesai (512×512)", file.name)
+                steps[0] = AgentStep("generate_image", "Gambar selesai (${imgSize}×${imgSize})", file.name)
                 onStepUpdate(steps.toList())
                 val text = "Gambar berhasil dibuat untuk prompt:\n> $cleanPrompt"
-                onStreamToken(text)
-                AgentResult(text, steps, file.absolutePath)
+                onStreamUpdate(text, "", false)
+                AgentResult(text, "", steps, file.absolutePath)
             } else {
                 val err = "Gagal membuat gambar: ${res.exceptionOrNull()?.message}"
                 steps[0] = AgentStep("generate_image", "Gagal", err)
                 onStepUpdate(steps.toList())
-                onStreamToken(err)
-                AgentResult(err, steps, "")
+                onStreamUpdate(err, "", false)
+                AgentResult(err, "", steps, "")
             }
         }
 
         val conversation = mutableListOf<Pair<String, String>>()
-        conversation += "system" to buildSystemPrompt(mode)
+        conversation += "system" to buildSystemPrompt(mode, reasoningLevel)
 
-        // Keep recent history compact for 6GB RAM context budget
+        // Keep recent history compact for 4-6GB RAM context budget
         for (m in history.takeLast(6)) {
             if (m.role == "user" || m.role == "assistant") {
                 conversation += m.role to m.content.take(1200)
@@ -73,21 +79,36 @@ class AgentOrchestrator {
         }
         conversation += "user" to userPrompt
 
-        var lastResponse = ""
+        val accumulatedReasoning = StringBuilder()
+        var lastAnswer = ""
         val maxIterations = 5
 
         for (iter in 1..maxIterations) {
-            val turnBuffer = StringBuilder()
-            val response = LocalGeminiApp.instance.aiRuntime.generateText(conversation) { token ->
-                turnBuffer.append(token)
-                // Stream directly if not inside a raw tool tag
-                if (!turnBuffer.contains("<tool>")) {
-                    onStreamToken(token)
+            val turnRaw = StringBuilder()
+            val response = LocalGeminiApp.instance.aiRuntime.generateText(
+                messages = conversation,
+                reasoningLevel = reasoningLevel
+            ) { token ->
+                turnRaw.append(token)
+                val parsed = ReasoningParser.parse(turnRaw.toString())
+                val combinedReasoning = joinReasoning(accumulatedReasoning.toString(), parsed.reasoning)
+                val cleanVisible = parsed.answer.replace(toolRegex, "")
+                if (!parsed.answer.contains("<tool>")) {
+                    onStreamUpdate(cleanVisible, combinedReasoning, parsed.isCurrentlyThinking)
+                } else {
+                    onStreamUpdate(cleanVisible.substringBefore("<tool>").trim(), combinedReasoning, parsed.isCurrentlyThinking)
                 }
             }
-            lastResponse = response
 
-            val match = toolRegex.find(response) ?: break
+            val parsedFinalTurn = ReasoningParser.parse(response)
+            if (parsedFinalTurn.reasoning.isNotBlank()) {
+                if (accumulatedReasoning.isNotEmpty()) accumulatedReasoning.append("\n\n---\n\n")
+                accumulatedReasoning.append(parsedFinalTurn.reasoning)
+            }
+            lastAnswer = parsedFinalTurn.answer
+
+            // Only parse <tool> from outside <think> so internal brainstorming never fires unintended tools
+            val match = toolRegex.find(parsedFinalTurn.answer) ?: break
 
             val rawJson = match.groupValues[1]
             val toolOutcome = executeToolJson(rawJson, steps, onStepUpdate)
@@ -95,19 +116,26 @@ class AgentOrchestrator {
                 imagePath = toolOutcome.generatedImagePath
             }
 
-            conversation += "assistant" to response
+            conversation += "assistant" to parsedFinalTurn.answer
             conversation += "user" to "<tool_result name=\"${toolOutcome.toolName}\">\n${toolOutcome.output}\n</tool_result>\nLanjutkan menjawab user secara ringkas dan jelas."
         }
 
-        val cleanedFinal = lastResponse.replace(toolRegex, "").trim().ifEmpty {
-            if (imagePath.isNotEmpty()) "Gambar berhasil dibuat." else lastResponse
+        val cleanedFinal = lastAnswer.replace(toolRegex, "").trim().ifEmpty {
+            if (imagePath.isNotEmpty()) "Gambar berhasil dibuat." else lastAnswer
         }
 
         return AgentResult(
             finalText = cleanedFinal,
+            reasoningText = accumulatedReasoning.toString().trim(),
             steps = steps,
             generatedImagePath = imagePath
         )
+    }
+
+    private fun joinReasoning(prev: String, curr: String): String = when {
+        prev.isBlank() -> curr
+        curr.isBlank() -> prev
+        else -> "$prev\n\n---\n\n$curr"
     }
 
     private data class ToolOutcome(
@@ -180,17 +208,30 @@ class AgentOrchestrator {
         }
     }
 
-    private fun buildSystemPrompt(mode: AgentMode): String {
-        val extra = if (mode == AgentMode.CODING_AGENT) {
+    private fun buildSystemPrompt(mode: AgentMode, reasoningLevel: ReasoningLevel): String {
+        val modeGuide = if (mode == AgentMode.CODING_AGENT) {
             "Fokus pada tugas coding: baca file workspace terlebih dahulu sebelum mengedit, tulis kode bersih dan langsung bisa dijalankan."
         } else {
             "Jawab dalam bahasa user dengan ringkas, akurat, dan terstruktur."
         }
+
+        val reasoningGuide = when (reasoningLevel) {
+            ReasoningLevel.OFF ->
+                "Mode Cepat: Langsung berikan jawaban akhir yang jelas tanpa blok <think>."
+            ReasoningLevel.LOW ->
+                "Mode Reasoning Low: Pikirkan singkat (2-4 poin inti) di dalam tag <think>...</think> sebelum memberikan jawaban akhir."
+            ReasoningLevel.MEDIUM ->
+                "Mode Reasoning Medium: Analisis masalah langkah demi langkah secara terstruktur di dalam tag <think>...</think>, lalu berikan jawaban akhir yang jelas di luar tag."
+            ReasoningLevel.HIGH ->
+                "Mode Deep Reasoning High: Lakukan analisis mendalam, cek edge-case dan verifikasi logika di dalam tag <think>...</think> sebelum menulis jawaban akhir yang rapi di luar tag."
+        }
+
         return """
 Kamu adalah LocalGemini Agent, asisten AI dan coding agent di Android.
-$extra
+$modeGuide
+$reasoningGuide
 
-Kamu punya akses ke tools berikut. Jika butuh tool, keluarkan HANYA satu blok seperti ini:
+Kamu punya akses ke tools berikut. Jika butuh tool, keluarkan HANYA satu blok di luar <think>:
 <tool>{"name":"NAMA_TOOL","args":{...}}</tool>
 
 Daftar tools:

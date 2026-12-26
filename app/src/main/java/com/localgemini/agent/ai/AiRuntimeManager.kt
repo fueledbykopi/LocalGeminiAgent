@@ -4,17 +4,20 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.localgemini.agent.LocalGeminiApp
 import com.localgemini.agent.data.InferenceMode
+import com.localgemini.agent.data.ModelCatalog
+import com.localgemini.agent.data.ReasoningLevel
 import com.localgemini.agent.nativebridge.LlamaBridge
 import com.localgemini.agent.nativebridge.StableDiffusionBridge
-import com.localgemini.agent.nativebridge.TokenCallback
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Coordinates Dynamic RAM Swapping on 6GB Android devices:
- * Never keeps LLM and Stable Diffusion loaded simultaneously.
+ * Coordinates Dynamic RAM Swapping on 4-8GB Android devices (incl. Oppo A38):
+ * - Never keeps LLM and Stable Diffusion loaded simultaneously
+ * - Supports Q8_0 KV Cache quantization to cut context RAM ~45%
+ * - Controls local & remote reasoning (Qwen3 /think & /no_think, DeepSeek-R1 <think>, API reasoning_effort)
  */
 class AiRuntimeManager(private val context: Context) {
 
@@ -23,7 +26,8 @@ class AiRuntimeManager(private val context: Context) {
 
     @Volatile
     private var loadedLlmPath: String? = null
-
+    @Volatile
+    private var loadedLlmConfigKey: String? = null
     @Volatile
     private var loadedSdPath: String? = null
 
@@ -34,7 +38,7 @@ class AiRuntimeManager(private val context: Context) {
                 "Hybrid: ${prefs.remoteModelName}"
             } else {
                 val f = File(prefs.activeLlmPath)
-                if (f.exists()) "Local: ${f.nameWithoutExtension.take(22)}" else "Local (Belum pilih model)"
+                if (f.exists()) "Local: ${f.nameWithoutExtension.take(24)}" else "Local (Belum pilih model)"
             }
         }
 
@@ -47,21 +51,30 @@ class AiRuntimeManager(private val context: Context) {
         LlamaBridge.unloadModel()
         StableDiffusionBridge.unloadModel()
         loadedLlmPath = null
+        loadedLlmConfigKey = null
         loadedSdPath = null
         System.gc()
     }
 
     suspend fun generateText(
         messages: List<Pair<String, String>>,
+        reasoningLevel: ReasoningLevel = LocalGeminiApp.instance.prefs.reasoningLevel,
         onToken: (String) -> Unit
     ): String = mutex.withLock {
         val prefs = LocalGeminiApp.instance.prefs
+        val thinkBudget = if (reasoningLevel == ReasoningLevel.OFF) 0 else prefs.effectiveThinkBudget()
+        val totalMaxTokens = (prefs.maxOutputTokens + thinkBudget).coerceIn(256, 4096)
+
         if (prefs.inferenceMode == InferenceMode.HYBRID_REMOTE_API) {
             return@withLock hybridClient.streamChat(
                 baseUrl = prefs.remoteBaseUrl,
                 apiKey = prefs.remoteApiKey,
                 model = prefs.remoteModelName,
                 messages = messages,
+                reasoningLevel = reasoningLevel,
+                temperature = prefs.temperature,
+                maxTokens = totalMaxTokens,
+                sendReasoningEffort = prefs.sendApiReasoningEffort,
                 onToken = onToken
             )
         }
@@ -76,45 +89,70 @@ class AiRuntimeManager(private val context: Context) {
         val modelPath = prefs.activeLlmPath
         if (modelPath.isBlank() || !File(modelPath).exists()) {
             val msg = "Model GGUF lokal belum dipilih atau belum diunduh.\n" +
-                "Buka Menu → Model Manager untuk mengunduh Qwen2.5-Coder-1.5B (cocok untuk RAM 6GB), " +
+                "Buka Menu → Model Manager untuk mengunduh Qwen3 1.7B atau Qwen2.5-Coder 1.5B (cocok untuk Oppo A38), " +
                 "atau aktifkan Mode Hybrid di Pengaturan."
             onToken(msg)
             return@withLock msg
         }
 
-        if (loadedLlmPath != modelPath) {
-            val safeCtx = minOf(prefs.contextSize, MemoryGuard.recommendedContextSize(context))
-            val ok = LlamaBridge.loadModel(modelPath, safeCtx, prefs.cpuThreads)
+        val safeCtx = minOf(prefs.contextSize, MemoryGuard.recommendedContextSize(context))
+        val kvQ8 = prefs.kvCacheQuant8
+        val configKey = "$modelPath|$safeCtx|${prefs.cpuThreads}|$kvQ8"
+
+        if (loadedLlmPath != modelPath || loadedLlmConfigKey != configKey) {
+            val ok = LlamaBridge.loadModel(modelPath, safeCtx, prefs.cpuThreads, kvQ8)
             if (!ok) {
-                val err = "[RAM Guard] Gagal memuat model GGUF. Tutup aplikasi lain atau pilih model lebih kecil (1.5B Q4)."
+                val err = "[RAM Guard] Gagal memuat model GGUF. Tutup aplikasi lain atau pilih model lebih kecil (Qwen3 0.6B / 1.7B Q4_K_M)."
                 onToken(err)
                 return@withLock err
             }
             loadedLlmPath = modelPath
+            loadedLlmConfigKey = configKey
         }
 
-        val prompt = formatChatMLPrompt(messages)
-        return@withLock LlamaBridge.generate(
+        val isQwen3 = ModelCatalog.isQwen3ModelPath(modelPath)
+        val isDeepSeekR1 = ModelCatalog.isDeepSeekR1ModelPath(modelPath)
+        val (prompt, prefilledPrefix) = formatLocalPrompt(messages, reasoningLevel, isQwen3, isDeepSeekR1)
+
+        val effectiveTemp = if (reasoningLevel == ReasoningLevel.OFF) {
+            prefs.temperature.coerceAtMost(0.7f)
+        } else {
+            prefs.temperature.coerceAtLeast(0.45f)
+        }
+
+        if (prefilledPrefix.isNotEmpty() && prefilledPrefix == "<think>\n") {
+            onToken(prefilledPrefix)
+        }
+
+        val generated = LlamaBridge.generate(
             prompt = prompt,
-            maxTokens = 768,
-            temperature = 0.4f,
-            callback = object : TokenCallback {
-                override fun onToken(token: String) = onToken(token)
-            }
+            maxTokens = totalMaxTokens,
+            temperature = effectiveTemp,
+            topP = 0.92f,
+            topK = 40,
+            repeatPenalty = 1.1f,
+            onToken = onToken
         )
+
+        return@withLock if (prefilledPrefix == "<think>\n") {
+            prefilledPrefix + generated
+        } else {
+            generated
+        }
     }
 
     suspend fun generateImageToFile(
         prompt: String,
         negativePrompt: String = "blurry, low quality, deformed",
-        width: Int = 512,
-        height: Int = 512,
-        steps: Int = 6
+        width: Int = LocalGeminiApp.instance.prefs.sdImageSize,
+        height: Int = LocalGeminiApp.instance.prefs.sdImageSize,
+        steps: Int = 4
     ): Result<File> = mutex.withLock {
-        // Dynamic RAM Swap: MUST unload LLM first on 6GB RAM Android!
+        // Dynamic RAM Swap: MUST unload LLM first on 4-6GB RAM Android!
         if (loadedLlmPath != null) {
             LlamaBridge.unloadModel()
             loadedLlmPath = null
+            loadedLlmConfigKey = null
             System.gc()
         }
 
@@ -122,9 +160,12 @@ class AiRuntimeManager(private val context: Context) {
         val sdPath = prefs.activeSdPath
         if (StableDiffusionBridge.isNativeEngineCompiled() && (sdPath.isBlank() || !File(sdPath).exists())) {
             return@withLock Result.failure(
-                IllegalStateException("Model Stable Diffusion (SD-Turbo/SD1.5 GGUF) belum diunduh di Model Manager.")
+                IllegalStateException("Model Stable Diffusion (SD-Turbo Q4_0 GGUF) belum diunduh di Model Manager.")
             )
         }
+
+        val safeW = width.coerceIn(256, 512)
+        val safeH = height.coerceIn(256, 512)
 
         if (loadedSdPath != sdPath) {
             val ok = StableDiffusionBridge.loadModel(sdPath, prefs.cpuThreads)
@@ -137,10 +178,10 @@ class AiRuntimeManager(private val context: Context) {
         val rgb = StableDiffusionBridge.generateRgb(
             prompt = prompt,
             negativePrompt = negativePrompt,
-            width = width,
-            height = height,
+            width = safeW,
+            height = safeH,
             steps = steps,
-            cfgScale = 2.0f,
+            cfgScale = 1.5f,
             seed = System.currentTimeMillis()
         ) ?: return@withLock Result.failure(IllegalStateException("Engine gambar gagal menghasilkan output."))
 
@@ -148,7 +189,7 @@ class AiRuntimeManager(private val context: Context) {
             LocalGeminiApp.instance.generatedImagesDir,
             "img_${System.currentTimeMillis()}.png"
         )
-        saveRgbAsPng(rgb, width, height, outFile)
+        saveRgbAsPng(rgb, safeW, safeH, outFile)
 
         // Immediately unload SD to free ~2GB RAM back for LLM chat
         StableDiffusionBridge.unloadModel()
@@ -176,13 +217,40 @@ class AiRuntimeManager(private val context: Context) {
         bmp.recycle()
     }
 
-    private fun formatChatMLPrompt(messages: List<Pair<String, String>>): String {
+    /**
+     * Formats ChatML prompt with native Qwen3 / DeepSeek-R1 thinking control.
+     * Returns Pair(fullPrompt, prefilledAssistantPrefix).
+     */
+    private fun formatLocalPrompt(
+        messages: List<Pair<String, String>>,
+        reasoningLevel: ReasoningLevel,
+        isQwen3: Boolean,
+        isDeepSeekR1: Boolean
+    ): Pair<String, String> {
         val sb = StringBuilder()
-        for ((role, content) in messages) {
+        val lastUserIdx = messages.indexOfLast { it.first == "user" }
+
+        for ((index, pair) in messages.withIndex()) {
+            val role = pair.first
+            var content = pair.second
+            if (isQwen3 && index == lastUserIdx) {
+                // Qwen3 officially supports /think and /no_think soft switches in user turns
+                val directive = if (reasoningLevel == ReasoningLevel.OFF) " /no_think" else " /think"
+                if (!content.endsWith(directive)) {
+                    content += directive
+                }
+            }
             sb.append("<|im_start|>").append(role).append("\n")
             sb.append(content).append("<|im_end|>\n")
         }
+
         sb.append("<|im_start|>assistant\n")
-        return sb.toString()
+        val prefill = when {
+            (isQwen3 || isDeepSeekR1) && reasoningLevel == ReasoningLevel.OFF -> "<think>\n\n</think>\n"
+            isDeepSeekR1 && reasoningLevel != ReasoningLevel.OFF -> "<think>\n"
+            else -> ""
+        }
+        sb.append(prefill)
+        return sb.toString() to prefill
     }
 }

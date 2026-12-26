@@ -89,7 +89,7 @@ jobs:
       - name: Publish GitHub Release (APK Only)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.0-build-{0}', github.run_number) }}
-          name: "LocalGemini Agent Release (Build #${{ github.run_number }})"
-          body: "Signed ARM64 Release APK (Native XML UI, RAM 6-8GB Quantized Model Picker, llama.cpp + stable-diffusion.cpp)."
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v2.0.0-build-{0}', github.run_number) }}
+          name: "LocalGemini Agent v2.0 Release (Build #${{ github.run_number }})"
+          body: "Signed ARM64 Release APK v2.0 — Oppo A38 / 4-8GB RAM Optimized (KV Q8_0, ARMv8.2+dotprod, Reasoning Level Control Off/Low/Med/High, Solid Foreground Download Manager with Pause/Resume/Mirror Fallback & Verified URLs)."
           files: LocalGeminiAgent-arm64-release.apk

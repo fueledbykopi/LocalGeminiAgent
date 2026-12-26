@@ -1,2 +1,4 @@
 -keep class com.localgemini.agent.nativebridge.** { *; }
+-keepclassmembers interface com.localgemini.agent.nativebridge.TokenBytesCallback { *; }
+-keep class * implements com.localgemini.agent.nativebridge.TokenBytesCallback { *; }
 -dontwarn org.jsoup.**

@@ -11,11 +11,11 @@ android {
         applicationId = "com.localgemini.agent"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         ndk {
-            // Focus on arm64-v8a for 6GB RAM modern Android devices & smallest APK
+            // Focus on arm64-v8a for 4-8GB RAM modern Android devices (incl. Oppo A38 Helio G85)
             abiFilters += listOf("arm64-v8a")
         }
 
@@ -25,6 +25,8 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
                     "-DGGML_OPENMP=OFF",
+                    "-DGGML_NATIVE=OFF",
+                    "-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod",
                     "-DLLAMA_CURL=OFF"
                 )
             }

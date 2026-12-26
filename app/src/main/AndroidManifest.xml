@@ -5,8 +5,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- largeHeap="true" allows safer headroom on 6GB devices without triggering early OOM -->
+    <!-- largeHeap="true" allows safer headroom on 4-8GB devices without triggering early OOM -->
     <application
         android:name=".LocalGeminiApp"
         android:allowBackup="false"
@@ -16,6 +17,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LocalGemini"
         android:usesCleartextTraffic="true">
+
+        <service
+            android:name=".download.ModelDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <activity
             android:name=".ui.MainActivity"

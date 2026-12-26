@@ -13,11 +13,19 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingBottom="12dp"
-            android:text="Pengaturan Engine &amp; Hybrid API"
+            android:paddingBottom="10dp"
+            android:text="Pengaturan Reasoning, Performa &amp; API"
             android:textColor="@color/accent_blue"
             android:textSize="17sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnOppoA38Preset"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginBottom="12dp"
+            android:text="⚡ Terapkan Preset Oppo A38 (Helio G85 • RAM 4-6GB)"
+            android:textAllCaps="false" />
 
         <RadioGroup
             android:id="@+id/rgMode"
@@ -35,7 +43,7 @@
                 android:id="@+id/rbHybrid"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Hybrid Remote Open-Source API (Ollama / OpenRouter / vLLM)"
+                android:text="Hybrid Remote Open-Source API (Ollama / OpenRouter / DeepSeek)"
                 android:textColor="@color/text_primary" />
         </RadioGroup>
 
@@ -43,23 +51,113 @@
             android:id="@+id/cbWebSearch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:text="Aktifkan Web Search (Internet)"
             android:textColor="@color/text_primary" />
 
+        <!-- Reasoning & Generation Controls -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Parameter RAM 6GB (Lokal)"
+            android:layout_marginTop="16dp"
+            android:text="Kontrol Reasoning (Thinking)"
+            android:textColor="@color/accent_purple"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/rgReasoning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp">
+
+            <RadioButton
+                android:id="@+id/rbReasonOff"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Off — Jawab cepat tanpa proses berpikir"
+                android:textColor="@color/text_primary" />
+
+            <RadioButton
+                android:id="@+id/rbReasonLow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Low — Reasoning singkat (~256 token)"
+                android:textColor="@color/text_primary" />
+
+            <RadioButton
+                android:id="@+id/rbReasonMed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Medium — Seimbang (~512 token, disarankan)"
+                android:textColor="@color/text_primary" />
+
+            <RadioButton
+                android:id="@+id/rbReasonHigh"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="High — Deep Reasoning (~1024 token)"
+                android:textColor="@color/text_primary" />
+        </RadioGroup>
+
+        <CheckBox
+            android:id="@+id/cbShowReasoningBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Tampilkan kotak Proses Berpikir (&lt;think&gt;) di chat"
+            android:textColor="@color/text_primary" />
+
+        <CheckBox
+            android:id="@+id/cbSendApiReasoning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Kirim parameter reasoning_effort ke Hybrid API"
+            android:textColor="@color/text_primary" />
+
+        <EditText
+            android:id="@+id/etThinkBudget"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Custom Budget Token Thinking (0 = otomatis ikut level)"
+            android:inputType="number"
+            android:textColor="@color/text_primary" />
+
+        <EditText
+            android:id="@+id/etTemperature"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Temperature (0.05 - 1.5, disarankan 0.6)"
+            android:inputType="numberDecimal"
+            android:textColor="@color/text_primary" />
+
+        <EditText
+            android:id="@+id/etMaxTokens"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Max Output Token Jawaban (256 - 4096, default 1024)"
+            android:inputType="number"
+            android:textColor="@color/text_primary" />
+
+        <!-- Local Engine & Oppo A38 Optimization -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Parameter Lokal (Oppo A38 / RAM 4-8GB)"
             android:textColor="@color/accent_green"
             android:textStyle="bold" />
+
+        <CheckBox
+            android:id="@+id/cbKvQuant8"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="KV Cache Q8_0 (Hemat ~45% RAM, wajib buat 4-6GB)"
+            android:textColor="@color/text_primary" />
 
         <EditText
             android:id="@+id/etCtxSize"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Context Window (disarankan 2048 untuk 6GB RAM)"
+            android:hint="Context Window (2048 optimal utk Oppo A38)"
             android:inputType="number"
             android:textColor="@color/text_primary" />
 
@@ -67,16 +165,33 @@
             android:id="@+id/etThreads"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="CPU Threads (disarankan 4)"
+            android:hint="CPU Threads (4 optimal utk Helio G85)"
             android:inputType="number"
             android:textColor="@color/text_primary" />
 
+        <EditText
+            android:id="@+id/etSdSize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ukuran Gambar SD-Turbo px (384 utk 4-6GB, 512 utk 6-8GB)"
+            android:inputType="number"
+            android:textColor="@color/text_primary" />
+
+        <EditText
+            android:id="@+id/etHfToken"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="HuggingFace Token (opsional, untuk download model gated)"
+            android:inputType="textPassword"
+            android:textColor="@color/text_primary" />
+
+        <!-- Hybrid Remote API -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="16dp"
             android:text="Konfigurasi Hybrid API (OpenAI-Compatible / Ollama)"
-            android:textColor="@color/accent_purple"
+            android:textColor="@color/accent_blue"
             android:textStyle="bold" />
 
         <EditText
@@ -99,14 +214,15 @@
             android:id="@+id/etRemoteModel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Nama Model (contoh: qwen2.5-coder:7b)"
+            android:hint="Nama Model (contoh: qwen3:8b / deepseek-r1:8b)"
             android:textColor="@color/text_primary" />
 
         <Button
             android:id="@+id/btnSaveSettings"
             android:layout_width="match_parent"
             android:layout_height="44dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="18dp"
+            android:layout_marginBottom="20dp"
             android:text="Simpan Pengaturan"
             android:textAllCaps="false" />
     </LinearLayout>

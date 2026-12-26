@@ -50,6 +50,7 @@ Java_com_localgemini_agent_nativebridge_StableDiffusionBridge_loadModel(
     sd_opt_set_string(opt, "model_path", modelPath.c_str());
     sd_opt_set_int(opt, "n_threads", nThreads > 0 ? nThreads : 4);
     sd_opt_set_bool(opt, "vae_decode_only", true);
+    sd_opt_set_bool(opt, "flash_attn", true);
 
     sd_status_t status = sd_ctx_create(opt, &g_sd_ctx);
     sd_opt_free(opt);
@@ -108,9 +109,11 @@ Java_com_localgemini_agent_nativebridge_StableDiffusionBridge_generateRgb(
     sd_opt_set_string(gen, "negative_prompt", negPrompt.c_str());
     sd_opt_set_int(gen, "width", width > 0 ? width : 512);
     sd_opt_set_int(gen, "height", height > 0 ? height : 512);
-    sd_opt_set_int(gen, "sample_steps", steps > 0 ? steps : 6);
+    sd_opt_set_int(gen, "sample_steps", steps > 0 ? steps : 4);
     sd_opt_set_float(gen, "cfg_scale", (double)cfgScale);
     sd_opt_set_int(gen, "seed", (int64_t)seed);
+    // Enable VAE tiling to dramatically reduce peak RAM on 4-6GB devices (e.g. Oppo A38)
+    sd_opt_set_bool(gen, "vae_tiling.enabled", true);
 
     sd_result_t* result = nullptr;
     sd_status_t status = sd_generate_image(g_sd_ctx, gen, &result);

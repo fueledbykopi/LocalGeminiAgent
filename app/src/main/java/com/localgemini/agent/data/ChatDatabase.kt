@@ -16,6 +16,7 @@ data class ChatMessage(
     val sessionId: Long,
     val role: String, // "user", "assistant", "system"
     val content: String,
+    val reasoningText: String = "",
     val agentStepsJson: String = "",
     val imagePath: String = "",
     val createdAt: Long = System.currentTimeMillis()
@@ -24,7 +25,7 @@ data class ChatMessage(
 /**
  * Lightweight native SQLite storage (no Room/KSP overhead, minimal RAM).
  */
-class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.db", null, 1) {
+class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -43,6 +44,7 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
                 session_id INTEGER NOT NULL,
                 role TEXT NOT NULL,
                 content TEXT NOT NULL,
+                reasoning_text TEXT NOT NULL DEFAULT '',
                 agent_steps TEXT NOT NULL DEFAULT '',
                 image_path TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL
@@ -52,7 +54,15 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
         db.execSQL("CREATE INDEX idx_msg_session ON messages(session_id)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE messages ADD COLUMN reasoning_text TEXT NOT NULL DEFAULT ''")
+            } catch (_: Exception) {
+                // Column already exists
+            }
+        }
+    }
 
     fun createSession(title: String = "Chat Baru"): Long {
         val cv = ContentValues().apply {
@@ -93,6 +103,7 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
             put("session_id", msg.sessionId)
             put("role", msg.role)
             put("content", msg.content)
+            put("reasoning_text", msg.reasoningText)
             put("agent_steps", msg.agentStepsJson)
             put("image_path", msg.imagePath)
             put("created_at", msg.createdAt)
@@ -105,9 +116,16 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
         return id
     }
 
-    fun updateMessage(id: Long, content: String, agentStepsJson: String, imagePath: String) {
+    fun updateMessage(
+        id: Long,
+        content: String,
+        reasoningText: String,
+        agentStepsJson: String,
+        imagePath: String
+    ) {
         val cv = ContentValues().apply {
             put("content", content)
+            put("reasoning_text", reasoningText)
             put("agent_steps", agentStepsJson)
             put("image_path", imagePath)
         }
@@ -117,7 +135,7 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
     fun getMessages(sessionId: Long): List<ChatMessage> {
         val list = mutableListOf<ChatMessage>()
         readableDatabase.rawQuery(
-            "SELECT id, session_id, role, content, agent_steps, image_path, created_at FROM messages WHERE session_id = ? ORDER BY id ASC",
+            "SELECT id, session_id, role, content, reasoning_text, agent_steps, image_path, created_at FROM messages WHERE session_id = ? ORDER BY id ASC",
             arrayOf(sessionId.toString())
         ).use { c ->
             while (c.moveToNext()) {
@@ -126,9 +144,10 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
                     sessionId = c.getLong(1),
                     role = c.getString(2),
                     content = c.getString(3),
-                    agentStepsJson = c.getString(4),
-                    imagePath = c.getString(5),
-                    createdAt = c.getLong(6)
+                    reasoningText = c.getString(4),
+                    agentStepsJson = c.getString(5),
+                    imagePath = c.getString(6),
+                    createdAt = c.getLong(7)
                 )
             }
         }
