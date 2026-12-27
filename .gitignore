@@ -12,3 +12,7 @@ app/src/main/cpp/third_party/
 *.jks
 *.keystore
 *.apk
+desktop/bin/
+desktop/models/
+desktop/data/
+desktop/workspace/

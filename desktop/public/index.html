@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LocalGemini Agent Desktop v2.1</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --surface: #131722;
+    --card: #1a2030;
+    --border: #263044;
+    --text: #eef2ff;
+    --muted: #94a3b8;
+    --blue: #60a5fa;
+    --green: #4ade80;
+    --purple: #c084fc;
+    --danger: #f87171;
+    --user: #1e3a5f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    height: 100vh; display: flex; overflow: hidden; font-size: 14px;
+  }
+  button {
+    font-family: inherit; cursor: pointer; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); border-radius: 8px;
+    padding: 6px 11px; font-size: 12px; transition: background .15s;
+  }
+  button:hover { background: #242d42; }
+  button.primary { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #1d4ed8; }
+  button.danger { background: #3b1920; border-color: #7f1d1d; color: var(--danger); }
+  button.danger:hover { background: #52202a; }
+  button.green { background: #133524; border-color: #166534; color: var(--green); }
+  input, select, textarea {
+    background: #0f131c; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 13px;
+  }
+  input:focus, textarea:focus, select:focus { outline: 1px solid var(--blue); }
+
+  /* Sidebar */
+  .sidebar {
+    width: 265px; background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 12px; gap: 6px; flex-shrink: 0;
+  }
+  .brand { font-size: 16px; font-weight: 700; color: var(--blue); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+  .brand span { font-size: 10px; color: var(--green); background: #133524; padding: 2px 6px; border-radius: 99px; }
+  .nav-btn { text-align: left; width: 100%; padding: 8px 10px; background: transparent; border-color: transparent; font-size: 13px; }
+  .nav-btn:hover { background: var(--card); border-color: var(--border); }
+  .divider { height: 1px; background: var(--border); margin: 4px 0; }
+  .hist-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .sessions-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .sess-row {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px;
+    cursor: pointer; border: 1px solid transparent;
+  }
+  .sess-row:hover { background: var(--card); }
+  .sess-row.active { background: #17253d; border-color: #2c4a7c; }
+  .sess-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+  .sess-del { padding: 2px 6px; font-size: 11px; color: var(--purple); background: transparent; border: none; }
+  .sess-del:hover { color: var(--danger); background: #3b1920; }
+
+  /* Main Area */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    height: 54px; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 14px; gap: 10px;
+  }
+  .model-hdr { cursor: pointer; min-width: 0; }
+  .model-hdr .title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .model-hdr .sub { font-size: 11px; color: var(--green); }
+  .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .pill { font-size: 11px; padding: 5px 9px; border-radius: 99px; background: var(--card); border: 1px solid var(--border); color: var(--blue); cursor: pointer; }
+  .pill:hover { background: #242d42; }
+
+  /* Messages */
+  .chat-box { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 82%; padding: 12px 14px; border-radius: 14px; line-height: 1.5; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--user); border: 1px solid #2b5080; }
+  .msg.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); width: min(860px, 95%); }
+  .msg-role { font-size: 11px; font-weight: 700; color: var(--blue); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .msg-body { white-space: pre-wrap; font-size: 13.5px; }
+  .msg-body code { background: #0d1017; color: #80cbc4; padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12.5px; }
+  .msg-body pre { background: #0d1017; color: #80cbc4; padding: 10px; border-radius: 8px; overflow-x: auto; font-family: Consolas, monospace; font-size: 12.5px; margin: 8px 0; }
+  details.think-box {
+    background: #10141f; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; margin-bottom: 8px; font-size: 12px; color: var(--muted);
+  }
+  details.think-box summary { cursor: pointer; color: var(--purple); font-weight: 600; }
+  details.steps-box {
+    background: #141225; border: 1px solid #352957; border-radius: 8px;
+    padding: 6px 10px; margin-bottom: 8px; font-size: 11.5px; color: var(--purple); font-family: Consolas, monospace;
+  }
+
+  /* Bottom Bar */
+  .chips { display: flex; gap: 6px; padding: 8px 14px 4px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--border); background: var(--surface); }
+  .chip { padding: 5px 10px; border-radius: 99px; font-size: 12px; }
+  .chip.active { background: #172a4a; border-color: var(--blue); color: var(--blue); font-weight: 600; }
+  .composer { display: flex; gap: 8px; padding: 6px 14px 12px; background: var(--surface); align-items: flex-end; }
+  .composer textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; }
+  .composer button.send-btn { height: 44px; min-width: 52px; font-size: 16px; }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    width: min(680px, 96vw); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-hdr { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .prog-bar { height: 6px; background: #0f131c; border-radius: 99px; overflow: hidden; width: 100%; }
+  .prog-fill { height: 100%; background: var(--green); width: 0%; transition: width .25s; }
+  .badge { font-size: 10.5px; padding: 2px 7px; border-radius: 99px; background: #133524; color: var(--green); }
+  .badge.blue { background: #172a4a; color: var(--blue); }
+  .badge.purple { background: #2a183d; color: var(--purple); }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #1e293b; color: #fff;
+    border: 1px solid var(--blue); padding: 10px 14px; border-radius: 10px; font-size: 12.5px;
+    display: none; z-index: 100; max-width: 360px;
+  }
+  @media (max-width: 780px) {
+    .sidebar { width: 210px; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">LocalGemini Desktop <span>v2.1</span></div>
+  <button class="primary" onclick="createNewSession()">+ Chat Baru</button>
+  <button class="nav-btn" style="color:var(--green)" onclick="openModelSwitcher()">⚡ Ganti Model Terunduh</button>
+  <button class="nav-btn" onclick="openModelManager()">⬇ Model Manager & Engine</button>
+  <button class="nav-btn" style="color:var(--blue)" onclick="openLanModal()">📱 Sambungkan HP Oppo A38</button>
+  <button class="nav-btn" onclick="openWorkspaceModal()">📁 Workspace & Code Editor</button>
+  <button class="nav-btn" onclick="openSettingsModal()">⚙ Reasoning, RAM & Hybrid API</button>
+  <button class="nav-btn" style="color:var(--danger)" onclick="stopRunningModelNow()">⏹ Matikan Proses Model (RAM)</button>
+
+  <div class="divider"></div>
+  <div class="hist-head">
+    <span>Riwayat Chat</span>
+    <button class="danger" style="padding:2px 7px;font-size:11px" onclick="deleteAllHistory()">Hapus Semua</button>
+  </div>
+  <div class="sessions-list" id="sessionsList"></div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div class="model-hdr" onclick="openModelSwitcher()" title="Klik untuk ganti model">
+      <div class="title" id="hdrModel">LocalGemini Agent Desktop</div>
+      <div class="sub" id="hdrRam">Memeriksa RAM...</div>
+    </div>
+    <div class="top-actions">
+      <div class="pill" id="lanPill" onclick="openLanModal()" title="Klik untuk koneksi HP Oppo A38">📱 LAN HP</div>
+      <button onclick="openChatDeleteMenu()" title="Tutup / Hapus Riwayat Chat">🗑 Chat</button>
+      <button onclick="openWorkspaceModal()">Code</button>
+    </div>
+  </header>
+
+  <section class="chat-box" id="chatBox"></section>
+
+  <div class="chips">
+    <button class="chip active" id="chipModel" onclick="openModelSwitcher()">⚡ Pilih Model ▾</button>
+    <button class="chip danger" id="chipStopModel" style="display:none" onclick="stopRunningModelNow()">⏹ Matikan RAM</button>
+    <button class="chip" id="chipCoding" onclick="toggleCodingMode()">&lt;/&gt; Coding</button>
+    <button class="chip" id="chipReason" onclick="cycleReasoning()">🧠 Think: Med</button>
+  </div>
+
+  <div class="composer">
+    <textarea id="promptInput" rows="1" placeholder="Tanya apa saja, cari info web, atau suruh coding di workspace... (Enter kirim, Shift+Enter baris baru)"></textarea>
+    <button class="primary send-btn" id="sendBtn" onclick="handleSendOrStop()">➤</button>
+  </div>
+</main>
+
+<!-- Reusable Modal -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span id="modalTitle">Modal</span>
+      <button onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let statusData = null;
+let modelsData = [];
+let sessions = [];
+let currentSessionId = null;
+let currentMessages = [];
+let codingMode = false;
+let isStreaming = false;
+let currentModal = null;
+let knownCompletedDownloads = new Set();
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+function fmtBytes(b) {
+  if (!b || b <= 0) return '0 B';
+  if (b >= 1e9) return (b / 1073741824).toFixed(2) + ' GB';
+  if (b >= 1e6) return (b / 1048576).toFixed(1) + ' MB';
+  return (b / 1024).toFixed(0) + ' KB';
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderMarkdown(raw) {
+  let html = escHtml(raw);
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) =>
+    `<pre>${lang ? '<div style="color:#60a5fa;margin-bottom:4px">['+lang+']</div>' : ''}${code}</pre>`
+  );
+  html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/^### (.+)$/gm, '<strong style="color:#60a5fa">$1</strong>');
+  html = html.replace(/^## (.+)$/gm, '<strong style="color:#60a5fa;font-size:15px">$1</strong>');
+  return html;
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function refreshStatus() {
+  try {
+    statusData = await api('/api/status');
+    const r = statusData.ram;
+    const eng = statusData.engine;
+    const s = statusData.settings;
+    const isHybrid = s.inferenceMode === 'hybrid';
+    const running = eng.status === 'running' || eng.status === 'starting';
+
+    const activeLabel = isHybrid
+      ? `☁ Hybrid: ${s.remoteModelName}`
+      : (eng.runningModelName
+          ? `● ${eng.runningModelName} (${eng.status === 'starting' ? 'memuat...' : 'AKTIF DI RAM'})`
+          : (s.activeModelPath ? s.activeModelPath.split(/[\\/]/).pop().replace('.gguf','') : 'Belum pilih model'));
+
+    document.getElementById('hdrModel').textContent = activeLabel;
+    document.getElementById('hdrRam').textContent =
+      `Free RAM: ${(r.freeMb/1024).toFixed(2)} / ${(r.totalMb/1024).toFixed(1)} GB • ${statusData.cpu.cores}T • Engine: ${eng.installed ? (running ? 'RUNNING' : 'Siap') : 'Belum dipasang'}`;
+
+    document.getElementById('chipModel').textContent = isHybrid
+      ? `⚡ ☁ ${s.remoteModelName.slice(0,18)} ▾`
+      : `⚡ ${running ? '● ' : ''}${(eng.runningModelName || (s.activeModelPath ? s.activeModelPath.split(/[\\/]/).pop().replace('.gguf','').slice(0,18) : 'Pilih Model'))} ▾`;
+
+    document.getElementById('chipStopModel').style.display = running ? 'inline-block' : 'none';
+    document.getElementById('lanPill').textContent = `📱 LAN HP: ${statusData.lan.ips[0] || '127.0.0.1'}`;
+
+    const rLabels = { off: 'Off', low: 'Low', medium: 'Med', high: 'High' };
+    document.getElementById('chipReason').textContent = `🧠 Think: ${rLabels[s.reasoningLevel] || 'Med'}`;
+
+    if (currentModal === 'manager') {
+      await refreshModelsAndRenderManager();
+    }
+  } catch (_) {}
+}
+
+async function loadSessions() {
+  const data = await api('/api/sessions');
+  sessions = data.sessions || [];
+  if (!currentSessionId || !sessions.some(s => s.id === currentSessionId)) {
+    currentSessionId = sessions[0]?.id;
+  }
+  renderSessionsList();
+  if (currentSessionId) await loadSessionMessages(currentSessionId);
+}
+
+function renderSessionsList() {
+  const el = document.getElementById('sessionsList');
+  el.innerHTML = sessions.map(s => `
+    <div class="sess-row ${s.id === currentSessionId ? 'active' : ''}" onclick="selectSession('${s.id}')">
+      <div class="sess-title">${escHtml(s.title)}</div>
+      <button class="sess-del" title="Tutup & hapus chat ini" onclick="event.stopPropagation(); deleteSession('${s.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+async function selectSession(id) {
+  currentSessionId = id;
+  renderSessionsList();
+  await loadSessionMessages(id);
+}
+
+async function loadSessionMessages(id) {
+  const data = await api(`/api/sessions/${id}`);
+  currentMessages = data.session?.messages || [];
+  renderMessages();
+}
+
+function renderMessages() {
+  const box = document.getElementById('chatBox');
+  if (currentMessages.length === 0) {
+    box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);max-width:460px">
+      <h3 style="color:var(--blue);margin-bottom:8px">✦ LocalGemini Agent Desktop</h3>
+      <p style="font-size:13px;line-height:1.6">
+        Ultra-hemat RAM untuk laptop 4GB + langsung bisa jadi <strong>Server LAN Hybrid API</strong> buat HP Oppo A38.<br/><br/>
+        1. Klik <strong>⬇ Model Manager & Engine</strong> untuk pasang <code>llama-server.exe</code> & unduh <strong>Qwen3 0.6B (~397MB)</strong>.<br/>
+        2. Klik <strong>📱 Sambungkan HP Oppo A38</strong> untuk menyalin alamat Wi-Fi ke HP.
+      </p>
+    </div>`;
+    return;
+  }
+  box.innerHTML = currentMessages.map((m) => {
+    const isUser = m.role === 'user';
+    const stepsHtml = (m.steps && m.steps.length)
+      ? `<details class="steps-box"><summary>▶ ${m.steps.length} langkah agent</summary>${m.steps.map(st => `<div>• ${escHtml(st.toolName)}: ${escHtml(st.summary)}</div>`).join('')}</details>`
+      : '';
+    const thinkHtml = (!isUser && m.reasoningText && (statusData?.settings?.showReasoningBox !== false))
+      ? `<details class="think-box" ${m.isThinking ? 'open' : ''}><summary>${m.isThinking ? '💭 Sedang berpikir...' : '💭 Proses Berpikir (klik untuk buka)'}</summary><div style="margin-top:6px;white-space:pre-wrap">${escHtml(m.reasoningText)}</div></details>`
+      : '';
+    return `
+      <div class="msg ${isUser ? 'user' : 'assistant'}">
+        <div class="msg-role">
+          <span>${isUser ? 'Anda' : '✦ LocalGemini'}</span>
+          ${!isUser ? `<button style="padding:1px 6px;font-size:10.5px" onclick="copyText(${JSON.stringify(m.content || '')})">Salin</button>` : ''}
+        </div>
+        ${stepsHtml}
+        ${thinkHtml}
+        <div class="msg-body">${isUser ? escHtml(m.content) : renderMarkdown(m.content || (m.isThinking ? 'Menyusun jawaban...' : '...'))}</div>
+      </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Disalin ke clipboard!'); }
+  catch { toast('Gagal menyalin'); }
+}
+
+async function createNewSession() {
+  const data = await api('/api/sessions', { method: 'POST' });
+  currentSessionId = data.session.id;
+  await loadSessions();
+}
+
+async function deleteSession(id) {
+  const data = await api(`/api/sessions/${id}`, { method: 'DELETE' });
+  if (id === currentSessionId) currentSessionId = data.nextSessionId;
+  await loadSessions();
+  toast('Chat ditutup & dihapus');
+}
+
+async function clearCurrentSession() {
+  await api(`/api/sessions/${currentSessionId}/clear`, { method: 'POST' });
+  await loadSessions();
+  closeModal();
+  toast('Isi chat dibersihkan');
+}
+
+async function deleteAllHistory() {
+  if (!confirm('Hapus SEMUA riwayat chat secara permanen?')) return;
+  const data = await api('/api/sessions', { method: 'DELETE' });
+  currentSessionId = data.activeSession.id;
+  await loadSessions();
+  closeModal();
+  toast('Semua riwayat chat dihapus');
+}
+
+function openChatDeleteMenu() {
+  openModal('Kelola & Hapus Riwayat Chat', `
+    <button class="danger" onclick="deleteSession(currentSessionId).then(closeModal)">✕ Tutup & Hapus Chat Ini</button>
+    <button onclick="clearCurrentSession()">🧹 Bersihkan Isi Chat Ini Saja</button>
+    <button class="danger" onclick="deleteAllHistory()">🗑 Hapus SEMUA Riwayat Chat</button>
+  `, 'chatdel');
+}
+
+function toggleCodingMode() {
+  codingMode = !codingMode;
+  document.getElementById('chipCoding').classList.toggle('active', codingMode);
+  document.getElementById('promptInput').placeholder = codingMode
+    ? 'Tulis tugas coding / edit file di desktop/workspace...'
+    : 'Tanya apa saja, cari info web, atau suruh coding di workspace...';
+}
+
+async function cycleReasoning() {
+  const order = ['off', 'low', 'medium', 'high'];
+  const cur = statusData?.settings?.reasoningLevel || 'medium';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  await api('/api/settings', { method: 'POST', body: JSON.stringify({ reasoningLevel: next }) });
+  await refreshStatus();
+  toast(`Reasoning level: ${next.toUpperCase()}`);
+}
+
+async function stopRunningModelNow() {
+  await api('/api/runtime/stop', { method: 'POST' });
+  await refreshStatus();
+  toast('Proses model dimatikan & RAM dibebaskan!');
+}
+
+// ---------------- Model Switcher with Running-Process Guard ----------------
+async function openModelSwitcher() {
+  const res = await api('/api/models');
+  modelsData = res.models || [];
+  const downloaded = modelsData.filter(m => m.downloaded);
+  const eng = statusData?.engine || {};
+  const s = statusData?.settings || {};
+
+  let html = '';
+  if (eng.status === 'running' || eng.status === 'starting') {
+    html += `<div class="card" style="border-color:var(--green)">
+      <div class="row" style="justify-content:space-between">
+        <div><strong>● Sedang Berjalan di RAM:</strong> ${escHtml(eng.runningModelName)}</div>
+        <button class="danger" onclick="stopRunningModelNow().then(() => openModelSwitcher())">⏹ Matikan Proses</button>
+      </div>
+    </div>`;
+  }
+
+  if (downloaded.length === 0) {
+    html += `<div class="card">Belum ada model GGUF terunduh. Klik tombol di bawah untuk mengunduh <strong>Qwen3 0.6B (~397 MB)</strong> yang cocok untuk laptop RAM 4GB.</div>`;
+  } else {
+    html += downloaded.map(m => `
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <strong>💬 ${escHtml(m.shortName)}</strong>
+            <span class="badge blue">${fmtBytes(m.fileSize)}</span>
+            ${m.isRunning ? '<span class="badge">● AKTIF DI RAM</span>' : (m.isSelected && s.inferenceMode==='local' ? '<span class="badge purple">DIPILIH</span>' : '')}
+          </div>
+          <button class="primary" onclick="requestSwitchModel(${JSON.stringify(m.fullPath)}, ${JSON.stringify(m.shortName)}, false)">
+            ${m.isRunning ? 'Sudah Jalan' : 'Pakai & Jalankan'}
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  html += `<div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><strong>☁ Hybrid Cloud / Remote API</strong> (${escHtml(s.remoteModelName || '')}) ${s.inferenceMode==='hybrid' ? '<span class="badge purple">AKTIF</span>' : ''}</div>
+      <button onclick="requestSwitchModel('', 'Hybrid API', true)">Pakai Hybrid API</button>
+    </div>
+  </div>
+  <div class="row" style="justify-content:flex-end">
+    <button class="green" onclick="openModelManager()">⬇ Download / Kelola Model</button>
+  </div>`;
+
+  openModal('Pilih & Ganti Model (RAM Guard)', html, 'switcher');
+}
+
+async function requestSwitchModel(targetPath, label, isHybrid) {
+  const eng = statusData?.engine || {};
+  const otherRunning = (eng.status === 'running' || eng.status === 'starting') &&
+    (isHybrid || eng.runningModelPath !== targetPath);
+
+  if (otherRunning) {
+    openModal('Matikan Proses Model Sebelumnya?', `
+      <div class="card">
+        <p style="margin:0;line-height:1.5">
+          Model <strong>${escHtml(eng.runningModelName)}</strong> saat ini masih berjalan di RAM.<br/><br/>
+          Matikan proses model tersebut dulu sebelum pindah ke <strong>${escHtml(label)}</strong> agar RAM laptop 4GB tidak penuh?
+        </p>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button onclick="openModelSwitcher()">Batal</button>
+        <button class="danger" onclick="stopRunningModelNow().then(closeModal)">Matikan Saja</button>
+        <button class="primary" onclick="executeSwitchModel(${JSON.stringify(targetPath)}, ${JSON.stringify(label)}, ${isHybrid})">Matikan & Pindah</button>
+      </div>
+    `, 'confirmSwitch');
+    return;
+  }
+  await executeSwitchModel(targetPath, label, isHybrid);
+}
+
+async function executeSwitchModel(targetPath, label, isHybrid) {
+  try {
+    closeModal();
+    toast(isHybrid ? `Beralih ke ${label}...` : `Memuat ${label} ke RAM...`);
+    await api('/api/runtime/start', {
+      method: 'POST',
+      body: JSON.stringify(isHybrid
+        ? { setHybrid: true, stopLocalFirst: true }
+        : { modelPath: targetPath, startProcess: true })
+    });
+    await refreshStatus();
+    toast(`${label} aktif & siap digunakan!`);
+  } catch (err) {
+    toast(`Gagal memuat model: ${err.message}`);
+  }
+}
+
+// ---------------- Model Manager & Engine Installer ----------------
+async function openModelManager() {
+  openModal('Model Manager & Engine Windows', 'Memuat...', 'manager');
+  await refreshModelsAndRenderManager();
+}
+
+async function refreshModelsAndRenderManager() {
+  const [st, mRes] = await Promise.all([api('/api/status'), api('/api/models')]);
+  statusData = st;
+  modelsData = mRes.models || [];
+  const eng = st.engine;
+
+  // Detect newly completed download and prompt user to switch!
+  for (const m of modelsData) {
+    if (m.downloadState?.status === 'completed' && !knownCompletedDownloads.has(m.id)) {
+      knownCompletedDownloads.add(m.id);
+      if (confirm(`Download selesai: ${m.shortName}!\n\nMau langsung aktifkan & jalankan model ini sekarang? (Model lama di RAM akan dimatikan dulu).`)) {
+        requestSwitchModel(m.fullPath, m.shortName, false);
+        return;
+      }
+    }
+  }
+
+  let html = `<div class="card" style="border-color:${eng.installed ? 'var(--green)' : 'var(--blue)'}">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <strong>Engine Windows (llama-server.exe)</strong><br/>
+        <span style="font-size:12px;color:var(--muted)">
+          ${eng.installState?.status === 'installing'
+            ? escHtml(eng.installState.message)
+            : (eng.installed ? '✓ Terpasang & siap menjalankan GGUF lokal + LAN API HP' : 'Belum terpasang (~28 MB sekali download resmi dari ggml-org/llama.cpp)')}
+        </span>
+      </div>
+      <button class="${eng.installed ? '' : 'primary'}" ${eng.installState?.status==='installing' ? 'disabled' : ''} onclick="installEngine()">
+        ${eng.installed ? 'Update Engine' : '⬇ Pasang Engine (~28MB)'}
+      </button>
+    </div>
+    ${eng.installState?.status === 'installing' ? `<div class="prog-bar"><div class="prog-fill" style="width:${eng.installState.progress}%"></div></div>` : ''}
+  </div>`;
+
+  html += `<div class="row">
+    <input id="customUrlInput" style="flex:1" placeholder="Tempel URL GGUF kustom dari HuggingFace (opsional)..." />
+    <button onclick="downloadCustomUrl()">Download URL</button>
+  </div>`;
+
+  for (const m of modelsData) {
+    const dl = m.downloadState;
+    const isActiveDl = dl && ['connecting', 'downloading', 'verifying'].includes(dl.status);
+    const pct = dl && dl.totalBytes > 0 ? Math.min(100, Math.round((dl.downloadedBytes / dl.totalBytes) * 100)) : 0;
+    let statusLine = '';
+    if (isActiveDl) {
+      statusLine = `${dl.status === 'verifying' ? 'Memverifikasi GGUF...' : `${fmtBytes(dl.downloadedBytes)} / ${dl.totalBytes ? fmtBytes(dl.totalBytes) : '?'} (${pct}%) • ${fmtBytes(dl.speedBps)}/s`} • ${dl.sourceLabel}`;
+    } else if (dl?.status === 'failed') {
+      statusLine = `⚠ ${dl.error}`;
+    } else if (m.partialBytes > 0 && !m.downloaded) {
+      statusLine = `⏸ Dijeda (${fmtBytes(m.partialBytes)} tersimpan, siap dilanjutkan)`;
+    } else if (m.downloaded) {
+      statusLine = `✓ Tersimpan (${fmtBytes(m.fileSize)})`;
+    }
+
+    html += `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          ${m.recommendedFor4Gb ? '<span class="badge">★ PAS RAM 4GB</span> ' : ''}
+          ${m.supportsNativeThinking ? '<span class="badge purple">🧠 REASONING</span> ' : ''}
+          <strong>${escHtml(m.name)}</strong>
+        </div>
+        <span style="font-size:12px;color:var(--muted)">${escHtml(m.sizeLabel)} • ${escHtml(m.ramNeededLabel)}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted)">${escHtml(m.description)}</div>
+      ${statusLine ? `<div style="font-size:11.5px;color:${dl?.status==='failed'?'var(--danger)':'var(--green)'}">${escHtml(statusLine)}</div>` : ''}
+      ${isActiveDl ? `<div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>` : ''}
+      <div class="row">
+        ${isActiveDl ? `
+          <button onclick="api('/api/models/pause',{method:'POST',body:JSON.stringify({id:'${m.id}'})}).then(refreshModelsAndRenderManager)">Jeda</button>
+          <button class="danger" onclick="api('/api/models/cancel',{method:'POST',body:JSON.stringify({id:'${m.id}'})}).then(refreshModelsAndRenderManager)">Batal</button>
+        ` : (m.downloaded ? `
+          <button class="primary" onclick="requestSwitchModel(${JSON.stringify(m.fullPath)}, ${JSON.stringify(m.shortName)}, false)">${m.isRunning ? '● Sedang Jalan' : 'Pakai Model Ini'}</button>
+          <button class="danger" onclick="deleteModelFile(${JSON.stringify(m.fullPath)})">Hapus</button>
+        ` : `
+          <button class="primary" onclick="startModelDownload('${m.id}')">${m.partialBytes > 0 ? 'Lanjutkan Download' : 'Download ('+escHtml(m.sizeLabel)+')'}</button>
+          ${m.partialBytes > 0 ? `<button onclick="api('/api/models/cancel',{method:'POST',body:JSON.stringify({id:'${m.id}'})}).then(refreshModelsAndRenderManager)">Reset</button>` : ''}
+        `)}
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('modalBody').innerHTML = html;
+}
+
+async function installEngine() {
+  await api('/api/engine/install', { method: 'POST' });
+  toast('Mengunduh llama-server.exe Windows x64...');
+  await refreshModelsAndRenderManager();
+}
+
+async function startModelDownload(id) {
+  await api('/api/models/download', { method: 'POST', body: JSON.stringify({ id }) });
+  await refreshModelsAndRenderManager();
+}
+
+async function downloadCustomUrl() {
+  const url = document.getElementById('customUrlInput')?.value?.trim();
+  if (!url) return;
+  try {
+    await api('/api/models/custom-url', { method: 'POST', body: JSON.stringify({ url }) });
+    toast('Download URL kustom dimulai!');
+    await refreshModelsAndRenderManager();
+  } catch (e) { toast(e.message); }
+}
+
+async function deleteModelFile(fullPath) {
+  if (!confirm('Hapus file model ini dari disk?')) return;
+  await api('/api/models/delete', { method: 'POST', body: JSON.stringify({ fullPath }) });
+  await refreshModelsAndRenderManager();
+  await refreshStatus();
+}
+
+// ---------------- LAN HP Oppo A38 Bridge Modal (Opsi 2) ----------------
+function openLanModal() {
+  const lan = statusData?.lan || {};
+  const eng = statusData?.engine || {};
+  const url = lan.proxyApiUrl || 'http://192.168.1.11:8787/v1';
+  const directUrl = lan.llamaApiUrl || 'http://192.168.1.11:11434/v1';
+  const modelName = eng.runningModelName || 'Qwen3 0.6B';
+
+  openModal('📱 Sambungkan HP Oppo A38 ke Laptop (Mode Hybrid LAN)', `
+    <div class="card">
+      <div><strong>Status Server Model Laptop:</strong> ${eng.status === 'running' ? '<span class="badge">● AKTIF SIAP DIPAKAI HP</span>' : '<span class="badge purple">Belum jalan — pilih & jalankan model dulu</span>'}</div>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.6">
+        Pastikan <strong>HP Oppo A38 dan Laptop berada di Wi-Fi yang sama</strong>, lalu buka aplikasi <strong>LocalGemini Agent</strong> di HP:<br/>
+        1. Buka <strong>Menu ☰ → ⚙ Reasoning, RAM & Hybrid API</strong><br/>
+        2. Pilih <strong>Hybrid Remote Open-Source API</strong><br/>
+        3. Isi <strong>Base URL</strong> dengan salah satu alamat berikut:
+      </div>
+      <div class="row">
+        <input readonly value="${escHtml(url)}" style="flex:1;color:var(--green);font-weight:700" />
+        <button class="primary" onclick="copyText('${escHtml(url)}')">Salin URL</button>
+      </div>
+      <div class="row">
+        <input readonly value="${escHtml(directUrl)}" style="flex:1;color:var(--blue)" />
+        <button onclick="copyText('${escHtml(directUrl)}')">Salin Port Langsung</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted)">
+        4. Kosongkan <strong>API Key</strong>, isi <strong>Nama Model</strong>: <code>${escHtml(modelName)}</code> → <strong>Simpan Pengaturan</strong>.<br/>
+        5. Jika HP belum bisa terhubung, klik kanan file <code>Allow-LAN-Firewall.ps1</code> (Run as Administrator) sekali saja untuk membuka port 8787 & 11434 di Windows Firewall.
+      </div>
+    </div>
+  `, 'lan');
+}
+
+// ---------------- Workspace Modal ----------------
+async function openWorkspaceModal() {
+  const data = await api('/api/workspace/files');
+  const fileBtns = (data.files || []).filter(f => !f.isDir).map(f =>
+    `<button onclick="loadWorkspaceFile(${JSON.stringify(f.name)})">${escHtml(f.name)} (${fmtBytes(f.size)})</button>`
+  ).join('');
+
+  openModal('📁 Workspace & Code Editor', `
+    <div style="font-size:11.5px;color:var(--muted)">Folder: <code>${escHtml(data.workspaceDir)}</code></div>
+    <div class="row">${fileBtns || '<span style="color:var(--muted)">Belum ada file di workspace.</span>'}</div>
+    <div class="row">
+      <input id="wsFileName" style="flex:1" placeholder="Nama file (contoh: main.py / index.html)" />
+      <button class="primary" onclick="saveWorkspaceFile()">Simpan File</button>
+    </div>
+    <textarea id="wsEditor" rows="12" style="font-family:Consolas,monospace" placeholder="Isi kode..."></textarea>
+  `, 'workspace');
+}
+
+async function loadWorkspaceFile(name) {
+  const data = await api(`/api/workspace/read?path=${encodeURIComponent(name)}`);
+  document.getElementById('wsFileName').value = name;
+  document.getElementById('wsEditor').value = data.content || '';
+}
+
+async function saveWorkspaceFile() {
+  const name = document.getElementById('wsFileName').value.trim();
+  const content = document.getElementById('wsEditor').value;
+  if (!name) return toast('Isi nama file dulu');
+  await api('/api/workspace/write', { method: 'POST', body: JSON.stringify({ path: name, content }) });
+  toast(`Disimpan: ${name}`);
+  await openWorkspaceModal();
+}
+
+// ---------------- Settings Modal ----------------
+function openSettingsModal() {
+  const s = statusData?.settings || {};
+  openModal('⚙ Pengaturan Performa Laptop, Reasoning & Hybrid API', `
+    <button class="green" onclick="apply4GbLaptopPreset()">⚡ Terapkan Preset Laptop RAM 4GB (2 Thread, Ctx 2048, KV Q8_0)</button>
+    <div class="card">
+      <strong>Mode Inferensi</strong>
+      <div class="row">
+        <label><input type="radio" name="infMode" value="local" ${s.inferenceMode!=='hybrid'?'checked':''}/> 100% Lokal (llama-server.exe)</label>
+        <label><input type="radio" name="infMode" value="hybrid" ${s.inferenceMode==='hybrid'?'checked':''}/> Hybrid Cloud/Remote API</label>
+      </div>
+      <label><input type="checkbox" id="setWebSearch" ${s.webSearchEnabled!==false?'checked':''}/> Aktifkan Web Search (DuckDuckGo)</label>
+      <label><input type="checkbox" id="setShowReason" ${s.showReasoningBox!==false?'checked':''}/> Tampilkan kotak Proses Berpikir (&lt;think&gt;)</label>
+      <label><input type="checkbox" id="setKvQ8" ${s.kvCacheQuant8!==false?'checked':''}/> KV Cache Q8_0 (Hemat ~45% RAM — wajib untuk 4GB)</label>
+    </div>
+    <div class="card">
+      <strong>Parameter Lokal & Reasoning</strong>
+      <div class="row">
+        <label>Reasoning:
+          <select id="setReason">
+            <option value="off" ${s.reasoningLevel==='off'?'selected':''}>Off (Cepat)</option>
+            <option value="low" ${s.reasoningLevel==='low'?'selected':''}>Low</option>
+            <option value="medium" ${s.reasoningLevel==='medium'?'selected':''}>Medium</option>
+            <option value="high" ${s.reasoningLevel==='high'?'selected':''}>High</option>
+          </select>
+        </label>
+        <label>Threads: <input id="setThreads" type="number" style="width:70px" value="${s.cpuThreads||2}"/></label>
+        <label>Ctx: <input id="setCtx" type="number" style="width:85px" value="${s.contextSize||2048}"/></label>
+        <label>Temp: <input id="setTemp" type="number" step="0.05" style="width:70px" value="${s.temperature||0.6}"/></label>
+        <label>MaxTok: <input id="setMaxTok" type="number" style="width:85px" value="${s.maxOutputTokens||1024}"/></label>
+      </div>
+    </div>
+    <div class="card">
+      <strong>Hybrid Remote API (Groq / OpenRouter / DeepSeek / Ollama)</strong>
+      <input id="setRemUrl" placeholder="Base URL (contoh: https://api.groq.com/openai/v1)" value="${escHtml(s.remoteBaseUrl||'')}"/>
+      <input id="setRemKey" type="password" placeholder="API Key (kosongkan jika Ollama lokal)" value="${escHtml(s.remoteApiKey||'')}"/>
+      <input id="setRemModel" placeholder="Nama Model (contoh: qwen/qwen3-32b)" value="${escHtml(s.remoteModelName||'')}"/>
+      <input id="setHfTok" type="password" placeholder="HuggingFace Token (opsional untuk model gated)" value="${escHtml(s.hfToken||'')}"/>
+    </div>
+    <button class="primary" onclick="saveSettingsModal()">Simpan Pengaturan</button>
+  `, 'settings');
+}
+
+function apply4GbLaptopPreset() {
+  document.getElementById('setThreads').value = Math.min(statusData?.cpu?.cores || 2, 2);
+  document.getElementById('setCtx').value = 2048;
+  document.getElementById('setKvQ8').checked = true;
+  document.getElementById('setTemp').value = 0.6;
+  document.getElementById('setMaxTok').value = 1024;
+  toast('Preset 4GB Laptop diterapkan — klik Simpan Pengaturan');
+}
+
+async function saveSettingsModal() {
+  const mode = document.querySelector('input[name="infMode"]:checked')?.value || 'local';
+  await api('/api/settings', {
+    method: 'POST',
+    body: JSON.stringify({
+      inferenceMode: mode,
+      webSearchEnabled: document.getElementById('setWebSearch').checked,
+      showReasoningBox: document.getElementById('setShowReason').checked,
+      kvCacheQuant8: document.getElementById('setKvQ8').checked,
+      reasoningLevel: document.getElementById('setReason').value,
+      cpuThreads: parseInt(document.getElementById('setThreads').value, 10) || 2,
+      contextSize: parseInt(document.getElementById('setCtx').value, 10) || 2048,
+      temperature: parseFloat(document.getElementById('setTemp').value) || 0.6,
+      maxOutputTokens: parseInt(document.getElementById('setMaxTok').value, 10) || 1024,
+      remoteBaseUrl: document.getElementById('setRemUrl').value.trim(),
+      remoteApiKey: document.getElementById('setRemKey').value.trim(),
+      remoteModelName: document.getElementById('setRemModel').value.trim(),
+      hfToken: document.getElementById('setHfTok').value.trim()
+    })
+  });
+  await refreshStatus();
+  closeModal();
+  toast('Pengaturan disimpan!');
+}
+
+function openModal(title, html, key) {
+  currentModal = key;
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function closeModal() {
+  currentModal = null;
+  document.getElementById('modalBg').classList.remove('open');
+}
+
+// ---------------- Streaming Chat ----------------
+async function handleSendOrStop() {
+  if (isStreaming) {
+    await api('/api/chat/stop', { method: 'POST' });
+    return;
+  }
+  const input = document.getElementById('promptInput');
+  const prompt = input.value.trim();
+  if (!prompt) return;
+  input.value = '';
+
+  currentMessages.push({ role: 'user', content: prompt });
+  const aiMsg = { role: 'assistant', content: '...', reasoningText: '', steps: [], isThinking: false };
+  currentMessages.push(aiMsg);
+  renderMessages();
+
+  isStreaming = true;
+  document.getElementById('sendBtn').textContent = '■';
+
+  try {
+    const resp = await fetch('/api/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: currentSessionId,
+        prompt,
+        mode: codingMode ? 'coding' : 'normal',
+        reasoningLevel: statusData?.settings?.reasoningLevel || 'medium'
+      })
+    });
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder('utf-8');
+    let buf = '';
+    let lastRender = 0;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop() || '';
+      for (const block of parts) {
+        const lines = block.split('\n');
+        let ev = 'message', dataStr = '';
+        for (const l of lines) {
+          if (l.startsWith('event:')) ev = l.slice(6).trim();
+          else if (l.startsWith('data:')) dataStr += l.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const payload = JSON.parse(dataStr);
+        if (ev === 'status') {
+          aiMsg.content = payload.text;
+          renderMessages();
+        } else if (ev === 'steps') {
+          aiMsg.steps = payload.steps || [];
+          renderMessages();
+        } else if (ev === 'delta') {
+          aiMsg.content = payload.answer || '';
+          aiMsg.reasoningText = payload.reasoning || '';
+          aiMsg.isThinking = Boolean(payload.isThinking);
+          const now = Date.now();
+          if (now - lastRender >= 75) { lastRender = now; renderMessages(); }
+        } else if (ev === 'done') {
+          Object.assign(aiMsg, payload.message, { isThinking: false });
+          renderMessages();
+          await loadSessions();
+        } else if (ev === 'error') {
+          aiMsg.content = payload.message || '[Error]';
+          aiMsg.isThinking = false;
+          renderMessages();
+        }
+      }
+    }
+  } catch (err) {
+    aiMsg.content = `[Error] ${err.message}`;
+    aiMsg.isThinking = false;
+    renderMessages();
+  } finally {
+    isStreaming = false;
+    document.getElementById('sendBtn').textContent = '➤';
+    refreshStatus();
+  }
+}
+
+document.getElementById('promptInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    handleSendOrStop();
+  }
+});
+
+// Init
+(async () => {
+  await refreshStatus();
+  await loadSessions();
+  setInterval(refreshStatus, 2500);
+})();
+</script>
+</body>
+</html>
