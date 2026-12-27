@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.io.File
 
 data class ChatSession(
     val id: Long,
@@ -23,9 +24,24 @@ data class ChatMessage(
 )
 
 /**
- * Lightweight native SQLite storage (no Room/KSP overhead, minimal RAM).
+ * Ultra-lightweight native SQLite storage with WAL mode (fast writes, low flash I/O, minimal RAM).
  */
 class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.db", null, 2) {
+
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        try {
+            db.rawQuery("PRAGMA synchronous = NORMAL", null).close()
+            db.rawQuery("PRAGMA temp_store = MEMORY", null).close()
+        } catch (_: Exception) {
+            // Safe fallback on older SQLite builds
+        }
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -52,6 +68,7 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
             """.trimIndent()
         )
         db.execSQL("CREATE INDEX idx_msg_session ON messages(session_id)")
+        db.execSQL("CREATE INDEX idx_sessions_updated ON sessions(updated_at DESC)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -75,7 +92,7 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
     fun listSessions(): List<ChatSession> {
         val list = mutableListOf<ChatSession>()
         readableDatabase.rawQuery(
-            "SELECT id, title, updated_at FROM sessions ORDER BY updated_at DESC LIMIT 50",
+            "SELECT id, title, updated_at FROM sessions ORDER BY updated_at DESC LIMIT 80",
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -93,9 +110,105 @@ class ChatDatabase(context: Context) : SQLiteOpenHelper(context, "local_gemini.d
         writableDatabase.update("sessions", cv, "id = ?", arrayOf(sessionId.toString()))
     }
 
-    fun deleteSession(sessionId: Long) {
-        writableDatabase.delete("messages", "session_id = ?", arrayOf(sessionId.toString()))
-        writableDatabase.delete("sessions", "id = ?", arrayOf(sessionId.toString()))
+    fun getImagePathsForSession(sessionId: Long): List<String> {
+        val paths = mutableListOf<String>()
+        readableDatabase.rawQuery(
+            "SELECT image_path FROM messages WHERE session_id = ? AND image_path != ''",
+            arrayOf(sessionId.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                val p = c.getString(0)
+                if (!p.isNullOrBlank()) paths += p
+            }
+        }
+        return paths
+    }
+
+    fun getAllImagePaths(): List<String> {
+        val paths = mutableListOf<String>()
+        readableDatabase.rawQuery(
+            "SELECT image_path FROM messages WHERE image_path != ''",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val p = c.getString(0)
+                if (!p.isNullOrBlank()) paths += p
+            }
+        }
+        return paths
+    }
+
+    /**
+     * Clears all messages inside a single session while keeping the session open & resetting its title.
+     */
+    fun clearSessionMessages(sessionId: Long, deleteAssociatedImages: Boolean = true) {
+        if (deleteAssociatedImages) {
+            deleteFilesSafe(getImagePathsForSession(sessionId))
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("messages", "session_id = ?", arrayOf(sessionId.toString()))
+            val cv = ContentValues().apply {
+                put("title", "Chat Baru")
+                put("updated_at", System.currentTimeMillis())
+            }
+            db.update("sessions", cv, "id = ?", arrayOf(sessionId.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Permanently deletes a chat session and all its messages (and optional generated images).
+     */
+    fun deleteSession(sessionId: Long, deleteAssociatedImages: Boolean = true) {
+        if (deleteAssociatedImages) {
+            deleteFilesSafe(getImagePathsForSession(sessionId))
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("messages", "session_id = ?", arrayOf(sessionId.toString()))
+            db.delete("sessions", "id = ?", arrayOf(sessionId.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Wipes ALL chat history sessions & messages, deletes generated images, and vacuums SQLite storage.
+     */
+    fun deleteAllSessions(deleteAssociatedImages: Boolean = true) {
+        if (deleteAssociatedImages) {
+            deleteFilesSafe(getAllImagePaths())
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("messages", null, null)
+            db.delete("sessions", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        try {
+            db.execSQL("VACUUM")
+        } catch (_: Exception) {
+            // VACUUM optional if WAL busy
+        }
+    }
+
+    private fun deleteFilesSafe(paths: List<String>) {
+        for (p in paths) {
+            try {
+                val f = File(p)
+                if (f.exists()) f.delete()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun insertMessage(msg: ChatMessage): Long {

@@ -1,12 +1,18 @@
 package com.localgemini.agent.nativebridge
 
+interface SdProgressCallback {
+    fun onProgress(stage: String, completed: Int, total: Int)
+}
+
 object StableDiffusionBridge {
     init {
         System.loadLibrary("localgemini_native")
     }
 
     external fun isNativeEngineCompiled(): Boolean
-    external fun loadModel(modelPath: String, nThreads: Int): Boolean
+    external fun getLastError(): String
+    external fun cancelGeneration()
+    external fun loadModel(modelPath: String, nThreads: Int, maxRamMb: Int): Boolean
     external fun unloadModel()
     external fun generateRgb(
         prompt: String,
@@ -15,6 +21,7 @@ object StableDiffusionBridge {
         height: Int,
         steps: Int,
         cfgScale: Float,
-        seed: Long
+        seed: Long,
+        progressCallback: SdProgressCallback?
     ): ByteArray?
 }

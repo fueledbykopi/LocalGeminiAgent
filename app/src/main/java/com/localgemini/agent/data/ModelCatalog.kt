@@ -252,4 +252,86 @@ object ModelCatalog {
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
     }
+
+    data class DownloadedModel(
+        val id: String,
+        val displayName: String,
+        val shortName: String,
+        val file: File,
+        val type: ModelType,
+        val supportsNativeThinking: Boolean,
+        val isCustom: Boolean
+    )
+
+    /**
+     * Returns all locally downloaded & verified GGUF models (curated + custom imported),
+     * filtered by type when requested.
+     */
+    fun listDownloadedModels(typeFilter: ModelType? = null): List<DownloadedModel> {
+        val result = mutableListOf<DownloadedModel>()
+        val seenPaths = HashSet<String>()
+
+        for (spec in curatedFor6To8Gb) {
+            if (typeFilter != null && spec.type != typeFilter) continue
+            val f = getLocalFile(spec)
+            if (f.exists() && f.length() > 1_000_000L) {
+                seenPaths.add(f.absolutePath)
+                result += DownloadedModel(
+                    id = spec.id,
+                    displayName = spec.name,
+                    shortName = compactName(spec.name),
+                    file = f,
+                    type = spec.type,
+                    supportsNativeThinking = spec.supportsNativeThinking,
+                    isCustom = false
+                )
+            }
+        }
+
+        for (f in listCustomLocalModels()) {
+            if (f.length() <= 1_000_000L || f.absolutePath in seenPaths) continue
+            val looksLikeSd = isSdModelPath(f.absolutePath)
+            val inferredType = if (looksLikeSd) ModelType.IMAGE_SD else ModelType.LLM_GGUF
+            if (typeFilter != null && inferredType != typeFilter) continue
+            result += DownloadedModel(
+                id = "custom_${f.name}",
+                displayName = f.nameWithoutExtension,
+                shortName = f.nameWithoutExtension.take(20),
+                file = f,
+                type = inferredType,
+                supportsNativeThinking = isQwen3ModelPath(f.absolutePath) || isDeepSeekR1ModelPath(f.absolutePath),
+                isCustom = true
+            )
+        }
+        return result
+    }
+
+    fun isSdModelPath(path: String): Boolean {
+        val lower = File(path).name.lowercase()
+        return lower.contains("sd_turbo") ||
+            lower.contains("sd-turbo") ||
+            lower.contains("stable-diffusion") ||
+            lower.contains("sdxl") ||
+            lower.contains("sd15") ||
+            lower.contains("sd1.5") ||
+            lower.contains("flux")
+    }
+
+    fun displayNameForPath(path: String): String {
+        if (path.isBlank()) return ""
+        val f = File(path)
+        val matched = curatedFor6To8Gb.firstOrNull { it.fileName.equals(f.name, ignoreCase = true) }
+        return matched?.let { compactName(it.name) } ?: f.nameWithoutExtension.take(22)
+    }
+
+    private fun compactName(fullName: String): String {
+        return fullName
+            .substringBefore("—")
+            .replace("(Q4_K_M)", "")
+            .replace("(Q4_0 GGUF)", "")
+            .replace("Instruct", "")
+            .replace("  ", " ")
+            .trim()
+            .take(22)
+    }
 }

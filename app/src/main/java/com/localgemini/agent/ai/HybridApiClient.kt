@@ -1,6 +1,7 @@
 package com.localgemini.agent.ai
 
 import com.localgemini.agent.data.ReasoningLevel
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,8 +26,12 @@ class HybridApiClient {
     @Volatile
     private var cancelled = false
 
+    @Volatile
+    private var activeCall: Call? = null
+
     fun cancel() {
         cancelled = true
+        activeCall?.cancel()
     }
 
     fun streamChat(
@@ -114,7 +119,9 @@ class HybridApiClient {
         var inApiReasoningBlock = false
 
         return try {
-            client.newCall(reqBuilder.build()).execute().use { resp ->
+            val call = client.newCall(reqBuilder.build())
+            activeCall = call
+            call.execute().use { resp ->
                 if (!resp.isSuccessful) {
                     val errBody = resp.body?.string()?.take(300) ?: ""
                     if (resp.code == 400 && includeReasoningParam) {
@@ -176,9 +183,12 @@ class HybridApiClient {
                 StreamResult(resp.code, full.toString())
             }
         } catch (e: Exception) {
+            if (cancelled) return StreamResult(0, full.toString())
             val err = "[Hybrid API Error] ${e.message}"
             onToken(err)
             StreamResult(-1, err)
+        } finally {
+            activeCall = null
         }
     }
 }

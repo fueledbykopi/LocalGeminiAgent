@@ -18,23 +18,24 @@
             android:background="@color/bg_surface"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:paddingHorizontal="8dp">
 
             <TextView
                 android:id="@+id/btnMenu"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:gravity="center"
                 android:text="☰"
                 android:textColor="@color/text_primary"
                 android:textSize="20sp" />
 
             <LinearLayout
+                android:id="@+id/layoutModelHeader"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:paddingHorizontal="8dp">
+                android:paddingHorizontal="6dp">
 
                 <TextView
                     android:id="@+id/tvModelTitle"
@@ -51,10 +52,23 @@
                     android:id="@+id/tvRamBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="Free: -- GB"
                     android:textColor="@color/accent_green"
                     android:textSize="11sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnDeleteChat"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_chip"
+                android:gravity="center"
+                android:text="🗑"
+                android:textColor="@color/accent_purple"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/btnWorkspace"
@@ -78,7 +92,7 @@
             android:clipToPadding="false"
             android:padding="10dp" />
 
-        <!-- Mode & Reasoning Selector Strip -->
+        <!-- Model Switcher, Process Stop, Mode & Reasoning Strip -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -92,17 +106,34 @@
                 android:paddingTop="6dp"
                 android:paddingBottom="4dp">
 
+                <!-- Replaces old Auto Agent button: instant Downloaded Model Switcher -->
                 <TextView
-                    android:id="@+id/chipModeAuto"
+                    android:id="@+id/chipModelSwitcher"
                     android:layout_width="wrap_content"
                     android:layout_height="28dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_chip"
                     android:gravity="center"
                     android:paddingHorizontal="10dp"
-                    android:text="✦ Auto Agent"
+                    android:text="⚡ Pilih Model ▾"
                     android:textColor="@color/accent_blue"
-                    android:textSize="11sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <!-- Visible whenever a model process is active/loaded in RAM -->
+                <TextView
+                    android:id="@+id/chipStopModel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="⏹ Matikan RAM"
+                    android:textColor="@color/accent_purple"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/chipModeCoding"
@@ -183,7 +214,7 @@
 
     <!-- Lightweight Native Drawer -->
     <LinearLayout
-        android:layout_width="270dp"
+        android:layout_width="280dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:background="@color/bg_surface"
@@ -194,7 +225,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingBottom="10dp"
-            android:text="LocalGemini Agent v2"
+            android:text="LocalGemini Agent v2.1"
             android:textColor="@color/accent_blue"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -207,10 +238,20 @@
             android:textAllCaps="false" />
 
         <Button
+            android:id="@+id/btnSwitchModelDrawer"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:gravity="start|center_vertical"
+            android:text="⚡ Ganti Model Terunduh"
+            android:textAllCaps="false"
+            android:textColor="@color/accent_green" />
+
+        <Button
             android:id="@+id/btnOpenModels"
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:gravity="start|center_vertical"
             android:text="⬇ Model &amp; Download Manager"
             android:textAllCaps="false"
@@ -220,7 +261,7 @@
             android:id="@+id/btnOpenWorkspaceDrawer"
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:gravity="start|center_vertical"
             android:text="📁 Workspace &amp; Code Editor"
             android:textAllCaps="false"
@@ -230,7 +271,7 @@
             android:id="@+id/btnOpenSettings"
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:gravity="start|center_vertical"
             android:text="⚙ Reasoning, RAM &amp; Hybrid API"
             android:textAllCaps="false"
@@ -242,7 +283,7 @@
             android:layout_width="match_parent"
             android:layout_height="38dp"
             android:gravity="start|center_vertical"
-            android:text="🧹 Bebaskan RAM Model"
+            android:text="⏹ Matikan Proses &amp; Bebaskan RAM"
             android:textAllCaps="false"
             android:textColor="@color/accent_purple" />
 
@@ -252,13 +293,32 @@
             android:layout_marginVertical="8dp"
             android:background="@color/divider" />
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="6dp"
-            android:text="Riwayat Chat"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Riwayat Chat"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnClearAllHistory"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_chip"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:text="Hapus Semua"
+                android:textColor="@color/accent_purple"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <ListView
             android:id="@+id/lvSessions"

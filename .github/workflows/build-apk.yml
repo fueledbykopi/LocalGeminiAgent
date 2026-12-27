@@ -89,7 +89,7 @@ jobs:
       - name: Publish GitHub Release (APK Only)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v2.0.0-build-{0}', github.run_number) }}
-          name: "LocalGemini Agent v2.0 Release (Build #${{ github.run_number }})"
-          body: "Signed ARM64 Release APK v2.0 — Oppo A38 / 4-8GB RAM Optimized (KV Q8_0, ARMv8.2+dotprod, Reasoning Level Control Off/Low/Med/High, Solid Foreground Download Manager with Pause/Resume/Mirror Fallback & Verified URLs)."
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v2.1.0-build-{0}', github.run_number) }}
+          name: "LocalGemini Agent v2.1 Release (Build #${{ github.run_number }})"
+          body: "Signed ARM64 Release APK v2.1 — Fixed Oppo A38 Image Gen Force Close (run_once + mmap + auto_fit + max_ram + exact SD C API keys + CFG 1.0), Instant Downloaded Model Switcher (replacing Auto Agent) with Running-Process Kill/Unload Guard, Chat History Close/Delete (per-chat & delete-all with SQLite WAL/VACUUM), and Max Performance Upgrades (KV Prefix Reuse 3-10x faster TTFT, ARMv8.2+fp16+dotprod, Flash Attention, JNI Token Batching, Partial-Payload RecyclerView)."
           files: LocalGeminiAgent-arm64-release.apk

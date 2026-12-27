@@ -173,7 +173,7 @@
             android:id="@+id/etSdSize"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Ukuran Gambar SD-Turbo px (384 utk 4-6GB, 512 utk 6-8GB)"
+            android:hint="Ukuran Gambar SD px kelipatan 64 (256/320 Oppo A38, 384/512 RAM 6-8GB)"
             android:inputType="number"
             android:textColor="@color/text_primary" />
 

@@ -38,9 +38,26 @@ object MemoryGuard {
         }
     }
 
+    /**
+     * Safe aligned (multiple of 64) Stable Diffusion resolution based on total & live free RAM.
+     */
     fun recommendedSdSize(context: Context): Int {
         val snap = readRam(context)
-        return if (snap.totalMb <= 5000L) 384 else 512
+        return when {
+            snap.availableMb < 1300L -> 256
+            snap.totalMb <= 5200L || snap.availableMb < 2200L -> 320
+            else -> 384
+        }
+    }
+
+    /**
+     * Computes a safe native RAM budget in MB for stable-diffusion.cpp `max_ram` so Android LMK
+     * never kills the process on 4-6GB devices (e.g. Oppo A38).
+     */
+    fun recommendedSdMaxRamMb(context: Context): Int {
+        val snap = readRam(context)
+        val budget = (snap.availableMb * 62L) / 100L
+        return budget.toInt().coerceIn(768, 2560)
     }
 
     fun deviceSummary(context: Context): String {

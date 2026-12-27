@@ -11,8 +11,8 @@ android {
         applicationId = "com.localgemini.agent"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
 
         ndk {
             // Focus on arm64-v8a for 4-8GB RAM modern Android devices (incl. Oppo A38 Helio G85)
@@ -21,12 +21,12 @@ android {
 
         externalNativeBuild {
             cmake {
-                cppFlags += listOf("-std=c++17", "-O3", "-fno-finite-math-only")
+                cppFlags += listOf("-std=c++17", "-O3", "-fno-finite-math-only", "-ffunction-sections", "-fdata-sections")
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
                     "-DGGML_OPENMP=OFF",
                     "-DGGML_NATIVE=OFF",
-                    "-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod",
+                    "-DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod",
                     "-DLLAMA_CURL=OFF"
                 )
             }

@@ -12,6 +12,7 @@ object LlamaBridge {
     external fun isNativeEngineCompiled(): Boolean
     external fun loadModel(modelPath: String, nCtx: Int, nThreads: Int, kvQuant8: Boolean): Boolean
     external fun unloadModel()
+    external fun clearKvCache()
     external fun stopGeneration()
     external fun generateUtf8(
         promptUtf8: ByteArray,

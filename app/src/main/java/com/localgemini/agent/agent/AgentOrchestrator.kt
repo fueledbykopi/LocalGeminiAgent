@@ -49,9 +49,17 @@ class AgentOrchestrator {
         if (mode == AgentMode.IMAGE_GEN || userPrompt.startsWith("/img ") || userPrompt.startsWith("/image ")) {
             val cleanPrompt = userPrompt.removePrefix("/img ").removePrefix("/image ").trim()
             val imgSize = LocalGeminiApp.instance.prefs.sdImageSize
-            steps += AgentStep("generate_image", "Memuat SD-Turbo (${imgSize}×${imgSize}, RAM Swap)...", "")
+            steps += AgentStep("generate_image", "Memuat SD (${imgSize}×${imgSize}, RAM Swap + Run-Once)...", "")
             onStepUpdate(steps.toList())
-            val res = LocalGeminiApp.instance.aiRuntime.generateImageToFile(cleanPrompt, width = imgSize, height = imgSize)
+            val res = LocalGeminiApp.instance.aiRuntime.generateImageToFile(
+                prompt = cleanPrompt,
+                width = imgSize,
+                height = imgSize
+            ) { stage, completed, total ->
+                val progressLabel = if (total > 0) "$stage ($completed/$total)" else stage
+                steps[0] = AgentStep("generate_image", "Memproses: $progressLabel", "")
+                onStepUpdate(steps.toList())
+            }
             return if (res.isSuccess) {
                 val file = res.getOrThrow()
                 steps[0] = AgentStep("generate_image", "Gambar selesai (${imgSize}×${imgSize})", file.name)

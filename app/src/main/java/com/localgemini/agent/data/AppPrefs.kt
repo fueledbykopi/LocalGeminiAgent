@@ -59,8 +59,11 @@ class AppPrefs(context: Context) {
         set(value) = sp.edit().putBoolean("kv_cache_quant8", value).apply()
 
     var sdImageSize: Int
-        get() = sp.getInt("sd_image_size", 384)
-        set(value) = sp.edit().putInt("sd_image_size", value.coerceIn(256, 512)).apply()
+        get() = sp.getInt("sd_image_size", 320)
+        set(value) {
+            val aligned = ((value.coerceIn(256, 512) / 64) * 64).coerceIn(256, 512)
+            sp.edit().putInt("sd_image_size", aligned).apply()
+        }
 
     // Reasoning & Generation controls
     var reasoningLevel: ReasoningLevel
@@ -127,7 +130,7 @@ class AppPrefs(context: Context) {
         contextSize = 2048
         cpuThreads = 4
         kvCacheQuant8 = true
-        sdImageSize = 384
+        sdImageSize = 320
         maxOutputTokens = 1024
         temperature = 0.6f
         reasoningLevel = ReasoningLevel.MEDIUM

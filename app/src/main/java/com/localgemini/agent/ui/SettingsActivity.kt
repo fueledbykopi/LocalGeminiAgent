@@ -24,7 +24,7 @@ class SettingsActivity : AppCompatActivity() {
             loadPrefsToUi()
             Toast.makeText(
                 this,
-                "Preset Oppo A38 diterapkan (Ctx 2048, 4 Thread, KV Q8_0, SD 384px, Reasoning Med)",
+                "Preset Oppo A38 diterapkan (Ctx 2048, 4 Thread, KV Q8_0, SD 320px, Reasoning Med)",
                 Toast.LENGTH_LONG
             ).show()
         }

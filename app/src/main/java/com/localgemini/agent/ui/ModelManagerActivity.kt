@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import com.localgemini.agent.LocalGeminiApp
 import com.localgemini.agent.R
 import com.localgemini.agent.ai.MemoryGuard
+import com.localgemini.agent.data.InferenceMode
 import com.localgemini.agent.data.ModelCatalog
 import com.localgemini.agent.data.ModelType
 import com.localgemini.agent.data.OpenSourceModelSpec
@@ -106,17 +107,22 @@ class ModelManagerActivity : AppCompatActivity() {
         lifecycleScope.launch {
             ModelDownloadManager.states.collect { stateMap ->
                 var needsFullRerender = false
+                var justCompletedSpec: OpenSourceModelSpec? = null
                 for ((id, taskState) in stateMap) {
                     val refs = cardMap[id]
                     if (refs == null) {
                         if (taskState.isActive || (taskState.status == DownloadStatus.COMPLETED && completedHandled.add(id))) {
                             needsFullRerender = true
+                            if (taskState.status == DownloadStatus.COMPLETED) {
+                                justCompletedSpec = ModelCatalog.findById(id) ?: ModelDownloadManager.getSpec(id)
+                            }
                         }
                         continue
                     }
                     bindCardDynamicState(refs, taskState)
                     if (taskState.status == DownloadStatus.COMPLETED && completedHandled.add(id)) {
                         needsFullRerender = true
+                        justCompletedSpec = refs.spec
                     } else if (taskState.isActive) {
                         completedHandled.remove(id)
                     }
@@ -125,8 +131,40 @@ class ModelManagerActivity : AppCompatActivity() {
                     refreshHeaderStatus()
                     renderModels()
                 }
+                if (justCompletedSpec != null && !isFinishing) {
+                    promptUseDownloadedModel(justCompletedSpec)
+                }
             }
         }
+    }
+
+    private fun promptUseDownloadedModel(spec: OpenSourceModelSpec) {
+        val runtime = LocalGeminiApp.instance.aiRuntime
+        val file = ModelCatalog.getLocalFile(spec)
+        if (!file.exists()) return
+
+        val runningSummary = runtime.loadedModelSummary()
+        val msg = if (runningSummary != null) {
+            "Model \"${spec.name}\" selesai diunduh dan lolos verifikasi GGUF.\n\n" +
+                "Saat ini $runningSummary masih dimuat di RAM. Mau matikan proses model lama lalu langsung pakai model baru ini?"
+        } else {
+            "Model \"${spec.name}\" selesai diunduh dan lolos verifikasi GGUF.\n\n" +
+                "Mau langsung aktifkan model ini sekarang? (Kamu bisa ganti-ganti model terunduh kapan saja dari tombol ⚡ Model di halaman chat)."
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Download Selesai!")
+            .setMessage(msg)
+            .setPositiveButton(if (runningSummary != null) "Matikan Lama & Pakai" else "Pakai Sekarang") { _, _ ->
+                lifecycleScope.launch {
+                    if (runningSummary != null) {
+                        runtime.stopAndUnloadAll()
+                    }
+                    applyModelActivation(file, spec.type, spec.name)
+                }
+            }
+            .setNegativeButton("Nanti Saja", null)
+            .show()
     }
 
     private fun renderModels() {
@@ -134,11 +172,53 @@ class ModelManagerActivity : AppCompatActivity() {
         cardMap.clear()
 
         val prefs = LocalGeminiApp.instance.prefs
+        val runtime = LocalGeminiApp.instance.aiRuntime
         val currentStates = ModelDownloadManager.states.value
 
-        // Sort so best-fit & native reasoning models for this device's RAM appear at the top
+        // Quick Running Process Banner if a model is currently loaded in RAM
+        val runningSummary = runtime.loadedModelSummary()
+        if (runningSummary != null) {
+            val ramCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_bubble_ai)
+                setPadding(24, 18, 24, 18)
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                lp.bottomMargin = 16
+                layoutParams = lp
+            }
+            val tvRun = TextView(this).apply {
+                text = "● Sedang Dimuat di RAM: $runningSummary\n${MemoryGuard.readRam(context).formatShort()}"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(context, R.color.accent_green))
+                setPadding(0, 0, 0, 8)
+            }
+            val btnKillRam = Button(this).apply {
+                isAllCaps = false
+                text = "⏹ Matikan Proses Model & Bebaskan RAM"
+                setOnClickListener {
+                    lifecycleScope.launch {
+                        runtime.stopAndUnloadAll()
+                        Toast.makeText(context, "Proses model dimatikan & RAM dibebaskan", Toast.LENGTH_SHORT).show()
+                        refreshHeaderStatus()
+                        renderModels()
+                    }
+                }
+            }
+            ramCard.addView(tvRun)
+            ramCard.addView(btnKillRam)
+            b.containerModels.addView(ramCard)
+        }
+
+        // Sort so downloaded models appear first for instant switching, followed by best-fit & native reasoning
         val sorted = ModelCatalog.curatedFor6To8Gb.sortedWith(
-            compareByDescending<OpenSourceModelSpec> { detectedRamGb in it.recommendedForRamGb }
+            compareByDescending<OpenSourceModelSpec> {
+                val f = ModelCatalog.getLocalFile(it)
+                f.exists() && f.length() > 1_000_000L
+            }
+                .thenByDescending { detectedRamGb in it.recommendedForRamGb }
                 .thenByDescending { it.supportsNativeThinking }
         )
 
@@ -200,18 +280,14 @@ class ModelManagerActivity : AppCompatActivity() {
                     isAllCaps = false
                     text = "Pakai LLM"
                     setOnClickListener {
-                        prefs.activeLlmPath = f.absolutePath
-                        Toast.makeText(context, "${f.name} aktif sebagai LLM", Toast.LENGTH_SHORT).show()
-                        renderModels()
+                        confirmAndActivateModel(f, ModelType.LLM_GGUF, f.nameWithoutExtension)
                     }
                 }
                 val btnUseSd = Button(this).apply {
                     isAllCaps = false
                     text = "Pakai SD"
                     setOnClickListener {
-                        prefs.activeSdPath = f.absolutePath
-                        Toast.makeText(context, "${f.name} aktif sebagai Image Gen", Toast.LENGTH_SHORT).show()
-                        renderModels()
+                        confirmAndActivateModel(f, ModelType.IMAGE_SD, f.nameWithoutExtension)
                     }
                 }
                 val btnDel = Button(this).apply {
@@ -476,13 +552,55 @@ class ModelManagerActivity : AppCompatActivity() {
 
     private fun activateModel(spec: OpenSourceModelSpec) {
         val file = ModelCatalog.getLocalFile(spec)
+        confirmAndActivateModel(file, spec.type, spec.name)
+    }
+
+    private fun confirmAndActivateModel(file: File, type: ModelType, displayName: String) {
+        val runtime = LocalGeminiApp.instance.aiRuntime
+        val isSameLoaded = when (type) {
+            ModelType.LLM_GGUF -> runtime.currentLoadedLlmPath == file.absolutePath
+            ModelType.IMAGE_SD -> runtime.currentLoadedSdPath == file.absolutePath
+        }
+
+        if (runtime.hasRunningOrLoadedModel() && !isSameLoaded) {
+            val runningDesc = runtime.loadedModelSummary() ?: "Model lain"
+            AlertDialog.Builder(this)
+                .setTitle("Matikan Proses Model Sebelumnya?")
+                .setMessage(
+                    "$runningDesc saat ini masih dimuat/berjalan di RAM (${MemoryGuard.readRam(this).formatShort()}).\n\n" +
+                        "Matikan proses model lama terlebih dahulu sebelum mengaktifkan \"$displayName\" agar RAM tetap lega?"
+                )
+                .setPositiveButton("Matikan & Pakai") { _, _ ->
+                    lifecycleScope.launch {
+                        runtime.stopAndUnloadAll()
+                        applyModelActivation(file, type, displayName)
+                    }
+                }
+                .setNeutralButton("Matikan Saja") { _, _ ->
+                    lifecycleScope.launch {
+                        runtime.stopAndUnloadAll()
+                        Toast.makeText(this@ModelManagerActivity, "RAM model lama dibebaskan", Toast.LENGTH_SHORT).show()
+                        refreshHeaderStatus()
+                        renderModels()
+                    }
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        } else {
+            applyModelActivation(file, type, displayName)
+        }
+    }
+
+    private fun applyModelActivation(file: File, type: ModelType, displayName: String) {
         val prefs = LocalGeminiApp.instance.prefs
-        if (spec.type == ModelType.LLM_GGUF) {
+        if (type == ModelType.LLM_GGUF) {
+            prefs.inferenceMode = InferenceMode.LOCAL_ON_DEVICE
             prefs.activeLlmPath = file.absolutePath
         } else {
             prefs.activeSdPath = file.absolutePath
         }
-        Toast.makeText(this, "${spec.name} diaktifkan", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "$displayName diaktifkan", Toast.LENGTH_SHORT).show()
+        refreshHeaderStatus()
         renderModels()
     }
 
